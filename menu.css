@@ -27,7 +27,7 @@ nav button.active::after { bottom: 0; }
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 40%;
+  object-position: right 40%;
   z-index: -2;
 }
 
@@ -36,7 +36,7 @@ nav button.active::after { bottom: 0; }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #090b10 0%, #090b10eb 22%, #090b10a6 39%, transparent 68%),
+  background: linear-gradient(90deg, #090b10 0%, #090b10eb 22%, #090b1060 39%, transparent 56%),
     linear-gradient(0deg, #090b10de, transparent 38%);
 }
 
@@ -117,7 +117,7 @@ kbd {
 
 @media (max-width: 680px) {
   .cinematic { align-items: end; }
-  .cinematic-art { height: clamp(225px, 48vw, 330px); object-position: center 35%; }
+  .cinematic-art { height: clamp(225px, 48vw, 330px); object-position: right 35%; }
   .cinematic::before {
     background: linear-gradient(0deg, #090b10 60%, transparent 95%);
   }
