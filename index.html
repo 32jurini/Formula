@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#090b0e">
   <title>FORMULA | Motorsport</title>
   <link rel="stylesheet" href="style.css?v=4">
-  <link rel="stylesheet" href="menu.css?v=6">
-  <script src="app.js?v=4" defer></script>
+  <link rel="stylesheet" href="menu.css?v=7">
+  <script src="app.js?v=7" defer></script>
   <script src="menu.js?v=6" defer></script>
 </head>
 <body>
@@ -21,10 +21,19 @@
         <button data-page="garage">Garage</button>
         <button data-page="online">Multiplayer</button>
       </nav>
-      <button class="profile" data-page="settings" aria-label="Driver profile and settings">
-        <span class="avatar" aria-hidden="true">N</span>
-        <span><b>NIKO</b><small>DRIVER PROFILE</small></span>
-      </button>
+      <div class="player-bar" role="group" aria-label="Player status">
+        <button class="hub-link" data-page="hub">
+          <span class="hub-icon" aria-hidden="true"></span>
+          <span>Player Hub</span>
+          <span class="hub-chevron" aria-hidden="true">›</span>
+        </button>
+        <div class="player-stat player-tier"><span>Tier</span><strong data-player-tier>Rookie</strong></div>
+        <div class="player-stat player-level"><span>Level</span><strong data-player-level>1</strong></div>
+        <button class="profile" data-page="hub" aria-label="Open driver profile">
+          <span class="avatar" aria-hidden="true">N</span>
+          <b>NIKO</b>
+        </button>
+      </div>
     </header>
     <main id="home" class="cinematic">
       <img class="cinematic-art" src="f1-drivers.webp?v=2" width="1672" height="941" alt="Cinematic portraits of Kimi Antonelli, Max Verstappen, and Lando Norris in a racing garage" fetchpriority="high">

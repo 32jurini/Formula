@@ -6,7 +6,17 @@ const field=(label,key,items)=>'<label class="field"><span>'+label+'</span><sele
 const panel=(title,body)=>'<section class="panel"><h3>'+title+'</h3>'+body+'</section>';
 const note=s=>'<p class="note">'+s+'</p>';
 const badge='<span class="badge">PLANNED FEATURE</span>';
+const playerProgress = {tier: 'Rookie', level: 1};
 const pages={
+hub: ['PADDOCK', 'Player Hub', 'Manage your driver profile and view your current standing.', () =>
+  panel('Driver profile',
+    '<label class="field">Driver name<input data-setting="driver" maxlength="24" value="' +
+    esc(settings.driver) + '"></label>') +
+  panel('Driver standing',
+    '<div class="field"><span>Tier</span><strong>' + playerProgress.tier + '</strong></div>' +
+    '<div class="field"><span>Level</span><strong>' + playerProgress.level + '</strong></div>' +
+    note('Career progression is planned for a future build.'))
+],
 race:['01 / COMPETE','Race weekend','Prepare your Grand Prix. Your selections are saved for the upcoming driving build.',()=>panel('Session configuration',field('Circuit','circuit',['Aster Coast','Granite Valley','Solstice Park'])+field('Race laps','laps',['5','15','30','Full distance'])+field('AI difficulty','difficulty',['Rookie','Club','Professional','Elite'])+field('Weather','weather',['Clear','Dynamic','Rain'])+'<button class="primary" id="saveRace">SAVE RACE SETUP <span>✓</span></button>')+panel('Race control',badge+note('Practice, qualifying and race sessions are planned for the next gameplay phase. This build supports session setup.'))],
 career:['02 / PROGRESS','Driver career','Your journey from rookie to champion starts here.',()=>panel('Driver identity','<label class="field">Driver name<input data-setting="driver" maxlength="24" value="'+esc(settings.driver)+'"></label>'+note('Your driver name is saved locally.'))+panel('Career roadmap',badge+note('Team contracts, season calendars, rivalries, driver ratings and championship progression will arrive with the career system.'))],
 garage:['03 / ENGINEERING','The garage','Configure the visual identity of your F-01 prototype.',()=>panel('F-01 prototype','<img class="preview-car" src="car.svg" alt="F-01 concept" style="filter:'+({crimson:'none',blue:'hue-rotate(210deg)',gold:'hue-rotate(45deg)',silver:'grayscale(1)'}[settings.livery])+'">')+panel('Livery concept','<div class="swatches">'+Object.entries({crimson:'#fa394b',blue:'#438cff',gold:'#e5b546',silver:'#aeb6c4'}).map(([k,v])=>'<button class="swatch '+(settings.livery===k?'selected':'')+'" aria-pressed="'+(settings.livery===k)+'" aria-label="'+k+'" data-livery="'+k+'" style="background:'+v+'"></button>').join('')+'</div>'+note('Your livery preference is stored. Mechanical adjustments will be introduced with vehicle physics.'))],
@@ -19,6 +29,8 @@ const detail = document.querySelector('#detail');
 const navigation = document.querySelector('#nav');
 const sectionTitle = document.querySelector('#sectionTitle');
 const panelContent = document.querySelector('#panel');
+document.querySelector('[data-player-tier]').textContent = playerProgress.tier;
+document.querySelector('[data-player-level]').textContent = playerProgress.level;
 
 function updateProfile() {
   const name = String(settings.driver ?? "").trim() || defaults.driver;
@@ -47,6 +59,9 @@ function show(page, moveFocus = false) {
     panelContent.innerHTML = render();
   }
 
+  const hubLink = document.querySelector('.hub-link');
+  if (page === 'hub') hubLink.setAttribute('aria-current', 'page');
+  else hubLink.removeAttribute('aria-current');
   updateProfile();
   if (moveFocus) {
     const target = isHome ? home.querySelector('.mode.current') : sectionTitle;
