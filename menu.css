@@ -242,3 +242,23 @@ kbd {
 @media (max-width: 350px) {
   .player-bar .profile .avatar { display: none; }
 }
+
+.auth-panel { width: min(100%, 440px); }
+.auth-panel form { display: grid; gap: 10px; }
+.auth-panel label { display: grid; gap: 7px; font-weight: 700; }
+.auth-panel input {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #414956;
+  border-radius: 3px;
+  background: #0c1016;
+  color: #fff;
+  font: inherit;
+}
+.auth-panel input:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.auth-panel p { margin: 0; color: #b5bdca; font-size: 13px; }
+.auth-panel .auth-error { color: #ff9ba4; }
+.auth-error:empty { display: none; }
+.auth-panel .primary { margin-top: 4px; }
+.auth-panel .primary:disabled { opacity: .55; cursor: wait; }
+.auth-switch { margin-top: 16px; padding: 6px 0; color: #ff9ba4; text-decoration: underline; }
