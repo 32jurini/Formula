@@ -1,0 +1,287 @@
+const status = document.querySelector('#status');
+
+async function load() {
+  const [THREE, response] = await Promise.all([
+    import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),
+    fetch('./tracks/albert-park.geojson')
+  ]);
+  if (!response.ok) throw Error('Circuit data unavailable');
+  const data = await response.json();
+  run(THREE, data.features[0].geometry.coordinates);
+}
+
+function run(T, coordinates) {
+  const [lon, lat] = coordinates[0];
+  const raw = coordinates.map(([x, z]) => new T.Vector3(
+    (x - lon) * 111320 * Math.cos(lat * Math.PI / 180), 0, (lat - z) * 111132
+  ));
+  if (raw[0].distanceTo(raw.at(-1)) < 1) raw.pop();
+  const route = new T.CatmullRomCurve3(raw, true, 'centripetal');
+  route.arcLengthDivisions = 4096;
+  const samples = route.getSpacedPoints(900);
+  const count = samples.length - 1;
+  const normals = samples.map((_, i) => {
+    const direction = samples[(i + 1) % count].clone().sub(samples[(i + count - 1) % count]).normalize();
+    return new T.Vector3(direction.z, 0, -direction.x);
+  });
+
+  const renderer = new T.WebGLRenderer({antialias: true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  document.querySelector('#view').append(renderer.domElement);
+  const scene = new T.Scene();
+  scene.background = new T.Color('#9db8cf');
+  scene.fog = new T.FogExp2('#9db8cf', .0015);
+  const camera = new T.PerspectiveCamera(70, 1, .2, 2000);
+  scene.add(new T.HemisphereLight(0xdceaff, 0x5c6744, 2.3));
+  const sunlight = new T.DirectionalLight(0xfff0da, 2.2);
+  sunlight.position.set(-220, 350, 80);
+  scene.add(sunlight);
+
+  function mesh(geometry, color, parent = scene) {
+    const item = new T.Mesh(geometry, new T.MeshStandardMaterial({color, roughness: .92, side: T.DoubleSide}));
+    parent.add(item);
+    return item;
+  }
+
+  const ground = mesh(new T.PlaneGeometry(6500, 6500), '#546943');
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -.11;
+
+  function strip(inner, outer, height, color) {
+    const positions = [];
+    const indices = [];
+    for (let i = 0; i <= count; i++) {
+      for (const offset of [inner, outer]) {
+        const point = samples[i].clone().addScaledVector(normals[i], offset);
+        positions.push(point.x, height, point.z);
+      }
+      if (i < count) {
+        const j = i * 2;
+        indices.push(j, j + 2, j + 1, j + 1, j + 2, j + 3);
+      }
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    mesh(geometry, color);
+  }
+
+  strip(-7.2, 7.2, 0, '#303238');
+  strip(-6.25, -6.1, .018, '#f0eee7');
+  strip(6.1, 6.25, .018, '#f0eee7');
+  strip(-10, -7.2, -.03, '#666765');
+  strip(7.2, 10, -.03, '#666765');
+
+  const barrierGeometry = new T.BoxGeometry(.48, .95, 6.4);
+  const barriers = new T.InstancedMesh(barrierGeometry, new T.MeshStandardMaterial({color: '#777b7c'}), count * 2);
+  const instance = new T.Object3D();
+  for (let i = 0; i < count; i++) {
+    for (const [side, offset] of [[0, -10], [1, 10]]) {
+      instance.position.copy(samples[i]).addScaledVector(normals[i], offset);
+      instance.position.y = .47;
+      instance.rotation.y = Math.atan2(-normals[i].z, normals[i].x);
+      instance.updateMatrix();
+      barriers.setMatrixAt(i * 2 + side, instance.matrix);
+    }
+  }
+  scene.add(barriers);
+
+  const curbs = new T.InstancedMesh(new T.BoxGeometry(.78, .09, 6), new T.MeshStandardMaterial({color: '#ffffff'}), count);
+  let curbCount = 0;
+  for (let i = 0; i < count; i++) {
+    const before = normals[(i + count - 2) % count];
+    const after = normals[(i + 2) % count];
+    const turn = before.x * after.z - before.z * after.x;
+    if (Math.abs(turn) < .052) continue;
+    instance.position.copy(samples[i]).addScaledVector(normals[i], -Math.sign(turn) * 6.65);
+    instance.position.y = .035;
+    instance.rotation.y = Math.atan2(-normals[i].z, normals[i].x);
+    instance.updateMatrix();
+    curbs.setMatrixAt(curbCount, instance.matrix);
+    curbs.setColorAt(curbCount++, new T.Color(i % 2 ? '#ebedea' : '#e22614'));
+  }
+  curbs.count = curbCount;
+  scene.add(curbs);
+
+  const line = mesh(new T.BoxGeometry(12.3, .027, .26), '#f2f2f2');
+  line.rotation.y = Math.atan2(-normals[0].z, normals[0].x);
+  line.position.copy(samples[0]).setY(.026);
+
+  const car = new T.Group();
+  scene.add(car);
+  function part(w, h, l, x, y, z, tint) {
+    const item = mesh(new T.BoxGeometry(w, h, l), tint, car);
+    item.position.set(x, y, z);
+    return item;
+  }
+  part(.82, .42, 3.8, 0, .43, 0, '#ff1801');
+  part(.38, .23, 2.15, 0, .36, 1.25, '#ff1801');
+  part(1.85, .11, .49, 0, .24, 2.28, '#202124');
+  part(1.55, .16, .45, 0, .83, -1.89, '#202124');
+  part(1.34, .25, 1.8, 0, .32, -.37, '#28282b');
+  part(.66, .08, .64, 0, .71, .17, '#181818');
+  for (const side of [-1, 1]) {
+    for (const z of [-1.35, 1.32]) {
+      const wheel = mesh(new T.CylinderGeometry(.34, .34, .32, 26), '#151515', car);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(side * .83, .34, z);
+    }
+  }
+
+  const controlMap = {
+    KeyW: 'throttle', ArrowUp: 'throttle', KeyS: 'brake', ArrowDown: 'brake',
+    KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'
+  };
+  const keys = new Set();
+  const touches = new Map();
+  const position = new T.Vector3();
+  const look = new T.Vector3();
+  let speed = 0, yaw = 0, steering = 0, elapsed = 0, lapStart = null, sector = 0;
+  let lastIndex = count - 4, invalid = false, cockpit = false;
+  const bestKey = 'formula-albert-park-best';
+  let best = null;
+  try { best = Number(localStorage.getItem(bestKey)) || null; } catch {}
+  const speedOutput = document.querySelector('#speed');
+  const lapOutput = document.querySelector('#lap');
+  const bestOutput = document.querySelector('#best');
+  function format(seconds) {
+    if (seconds === null) return '—';
+    const ms = Math.floor(seconds * 1000);
+    return Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3).padStart(6, '0');
+  }
+
+  function reset() {
+    lastIndex = count - 4;
+    position.copy(samples[lastIndex]);
+    yaw = Math.atan2(-normals[lastIndex].z, normals[lastIndex].x);
+    speed = steering = 0;
+    lapStart = null;
+    sector = 0;
+    invalid = false;
+    status.textContent = 'Cross the line to start your lap';
+  }
+  reset();
+
+  function toggleCamera() {
+    cockpit = !cockpit;
+    document.querySelector('#camera').textContent = cockpit ? 'Cockpit' : 'Chase';
+  }
+  document.querySelector('#camera').textContent = 'Chase';
+  document.querySelector('#camera').addEventListener('click', toggleCamera);
+  document.querySelector('#reset').addEventListener('click', reset);
+  window.addEventListener('keydown', event => {
+    if (event.code in controlMap) {
+      event.preventDefault();
+      keys.add(event.code);
+    }
+    if (event.repeat) return;
+    if (event.code === 'KeyC') toggleCamera();
+    if (event.code === 'KeyR') reset();
+  });
+  window.addEventListener('keyup', event => keys.delete(event.code));
+  window.addEventListener('blur', () => { keys.clear(); touches.clear(); });
+  for (const button of document.querySelectorAll('[data-control]')) {
+    button.addEventListener('pointerdown', event => {
+      button.setPointerCapture(event.pointerId);
+      touches.set(event.pointerId, button.dataset.control);
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      button.addEventListener(event, pointer => touches.delete(pointer.pointerId));
+    }
+  }
+
+  function step(dt, input) {
+    elapsed += dt;
+    const offTrack = position.distanceTo(samples[lastIndex]) > 7;
+    const power = Math.max(2.6, 13 - .105 * speed);
+    const drag = .23 + speed * speed * .0011 + (offTrack ? 3.4 : 0);
+    speed = T.MathUtils.clamp(speed + (input.throttle * power - input.brake * 18 - drag) * dt, 0, 98);
+    steering = T.MathUtils.damp(steering, input.steer, 7, dt);
+    const grip = (offTrack ? 5.4 : 14 + .0028 * speed * speed);
+    const yawLimit = grip / Math.max(speed, 1);
+    yaw += T.MathUtils.clamp(steering * speed * .091, -yawLimit, yawLimit) * dt;
+    position.x += speed * Math.sin(yaw) * dt;
+    position.z += speed * Math.cos(yaw) * dt;
+
+    let closest = lastIndex;
+    let distance = Infinity;
+    // Search locally to keep progress on the current section at nearby corners.
+    for (let shift = -12; shift <= 12; shift++) {
+      const i = (lastIndex + shift + count) % count;
+      const candidate = position.distanceToSquared(samples[i]);
+      if (candidate < distance) { distance = candidate; closest = i; }
+    }
+    if (distance > 11 * 11) {
+      const inward = samples[closest].clone().sub(position).normalize();
+      position.addScaledVector(inward, Math.sqrt(distance) - 10.8);
+      speed *= .65;
+    }
+    if (lapStart !== null && distance > 8.5 * 8.5 && !invalid) {
+      invalid = true;
+      status.textContent = 'Track limits · lap invalid';
+    }
+
+    const facingForward = Math.cos(yaw - Math.atan2(-normals[closest].z, normals[closest].x)) > .2;
+    if (facingForward && sector < 3 && closest >= (sector + 1) * count / 4 && closest < (sector + 1) * count / 4 + 28) sector++;
+    if (facingForward && lastIndex > count - 20 && closest < 20) {
+      if (lapStart !== null && sector === 3 && !invalid) {
+        const time = elapsed - lapStart;
+        if (best === null || time < best) {
+          best = time;
+          try { localStorage.setItem(bestKey, String(best)); } catch {}
+        }
+        status.textContent = 'Lap complete · ' + format(time);
+      } else {
+        status.textContent = '';
+      }
+      lapStart = elapsed;
+      sector = 0;
+      invalid = false;
+    }
+    lastIndex = closest;
+  }
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  let last = performance.now(), remainder = 0;
+  renderer.setAnimationLoop(now => {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    const active = new Set([...Array.from(keys, key => controlMap[key]), ...touches.values()]);
+    const gamepad = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
+    const axis = gamepad?.axes[0] ?? 0;
+    const input = {
+      throttle: Math.max(Number(active.has('throttle')), gamepad?.buttons[7]?.value ?? 0),
+      brake: Math.max(Number(active.has('brake')), gamepad?.buttons[6]?.value ?? 0),
+      steer: Number(active.has('right')) - Number(active.has('left')) || (Math.abs(axis) > .08 ? axis : 0)
+    };
+    remainder += dt;
+    while (remainder >= 1 / 120) {
+      step(1 / 120, input);
+      remainder -= 1 / 120;
+    }
+    car.position.copy(position);
+    car.rotation.y = yaw;
+    const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
+    const offset = cockpit ? .13 : -6.2;
+    camera.position.set(position.x + offset * forwardX, cockpit ? 1.12 : 2.8, position.z + offset * forwardZ);
+    look.set(position.x + 13 * forwardX, cockpit ? .97 : .9, position.z + 13 * forwardZ);
+    camera.lookAt(look);
+    speedOutput.textContent = Math.round(speed * 3.6);
+    lapOutput.textContent = format(lapStart === null ? null : elapsed - lapStart);
+    bestOutput.textContent = format(best);
+    renderer.render(scene, camera);
+  });
+}
+
+load().catch(error => {
+  status.textContent = 'Albert Park could not load. Check WebGL and refresh to try again.';
+  console.error(error);
+});

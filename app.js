@@ -1,4 +1,4 @@
-const defaults={circuit:'Aster Coast',laps:'15',difficulty:'Professional',weather:'Dynamic',assists:'Authentic',camera:'Cockpit',audio:'80',driver:'NIKO',livery:'crimson'};
+const defaults={circuit:circuits[0],laps:'15',difficulty:'Professional',weather:'Dynamic',assists:'Authentic',camera:'Cockpit',audio:'80',driver:'NIKO',livery:'crimson'};
 function settingsKey() {
   const account = accounts.current();
   return account ? 'formula-settings:' + account.key : 'formula-settings';
@@ -8,7 +8,9 @@ function loadSettings() {
   const account = accounts.current();
   const profileDefaults = {...defaults, driver: account?.username ?? defaults.driver};
   try {
-    return {...profileDefaults, ...JSON.parse(localStorage.getItem(settingsKey()) || '{}')};
+    const saved = {...profileDefaults, ...JSON.parse(localStorage.getItem(settingsKey()) || '{}')};
+    if (!circuits.includes(saved.circuit)) saved.circuit = circuits[0];
+    return saved;
   } catch {
     return profileDefaults;
   }
@@ -59,7 +61,7 @@ hub: ['PADDOCK', 'Player Hub', 'Manage your driver profile and view your current
     '<div class="field"><span>Level</span><strong>' + playerProgress.level + '</strong></div>' +
     note('Career progression is planned for a future build.'))
 ],
-race:['01 / COMPETE','Race weekend','Prepare your Grand Prix. Your selections are saved for the upcoming driving build.',()=>panel('Session configuration',field('Circuit','circuit',['Aster Coast','Granite Valley','Solstice Park'])+field('Race laps','laps',['5','15','30','Full distance'])+field('AI difficulty','difficulty',['Rookie','Club','Professional','Elite'])+field('Weather','weather',['Clear','Dynamic','Rain'])+'<button class="primary" id="saveRace">SAVE RACE SETUP <span>✓</span></button>')+panel('Race control',badge+note('Practice, qualifying and race sessions are planned for the next gameplay phase. This build supports session setup.'))],
+race:['01 / COMPETE','Race weekend','Drive Albert Park in Time Trial or save your settings for a future Grand Prix.',()=>panel('Session configuration',field('Circuit','circuit',circuits)+field('Race laps','laps',['5','15','30','Full distance'])+field('AI difficulty','difficulty',['Rookie','Club','Professional','Elite'])+field('Weather','weather',['Clear','Dynamic','Rain'])+'<button class="primary" id="saveRace">SAVE RACE SETUP <span>✓</span></button>')+panel('Race control',note('Albert Park is available for solo Time Trial. The other circuits are listed for future builds.')+'<a class="primary" href="./time-trial.html">DRIVE ALBERT PARK <span>›</span></a>')],
 career:['02 / PROGRESS','Driver career','Your journey from rookie to champion starts here.',()=>panel('Driver identity','<label class="field">Driver name<input data-setting="driver" maxlength="24" value="'+esc(settings.driver)+'"></label>'+note('Your driver name is saved locally.'))+panel('Career roadmap',badge+note('Team contracts, season calendars, rivalries, driver ratings and championship progression will arrive with the career system.'))],
 garage:['03 / ENGINEERING','The garage','Configure the visual identity of your F-01 prototype.',()=>panel('F-01 prototype','<img class="preview-car" src="car.svg" alt="F-01 concept" style="filter:'+({crimson:'none',blue:'hue-rotate(210deg)',gold:'hue-rotate(45deg)',silver:'grayscale(1)'}[settings.livery])+'">')+panel('Livery concept','<div class="swatches">'+Object.entries({crimson:'#fa394b',blue:'#438cff',gold:'#e5b546',silver:'#aeb6c4'}).map(([k,v])=>'<button class="swatch '+(settings.livery===k?'selected':'')+'" aria-pressed="'+(settings.livery===k)+'" aria-label="'+k+'" data-livery="'+k+'" style="background:'+v+'"></button>').join('')+'</div>'+note('Your livery preference is stored. Mechanical adjustments will be introduced with vehicle physics.'))],
 online:['04 / CONNECT','Multiplayer','The paddock is better with friends.',()=>panel('Private lobbies',badge+note('Online sessions, friend invitations and dedicated race synchronization are planned. Multiplayer is in development.'))+panel('Race formats',note('Future formats: sprint races, full Grand Prix weekends and private championships.'))],
