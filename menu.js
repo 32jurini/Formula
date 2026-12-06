@@ -17,7 +17,7 @@ function previewMode(button) {
 
 modes.forEach(button => {
   button.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse' && !modes.includes(document.activeElement)) {
+    if (event.pointerType === 'mouse' && !document.activeElement.matches('.mode:focus-visible')) {
       previewMode(button);
     }
   });
