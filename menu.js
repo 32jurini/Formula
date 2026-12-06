@@ -25,7 +25,7 @@ modes.forEach(button => {
 });
 
 document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (document.querySelector('#startup').open || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
   if (home.hidden) {
     if (event.key === 'Escape' && !event.target.closest('select')) location.hash = 'home';
     return;

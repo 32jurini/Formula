@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090b0e">
+  <meta name="theme-color" content="#080808">
   <title>FORMULA | Motorsport</title>
-  <link rel="stylesheet" href="style.css?v=4">
-  <link rel="stylesheet" href="menu.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="menu.css?v=9">
+  <link rel="stylesheet" href="intro.css?v=1">
   <script src="auth.js?v=1" defer></script>
   <script src="app.js?v=8" defer></script>
-  <script src="menu.js?v=6" defer></script>
+  <script src="menu.js?v=9" defer></script>
+  <script src="intro.js?v=1" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -39,7 +41,7 @@
     <main id="home" class="cinematic">
       <img class="cinematic-art" src="f1-drivers.webp?v=2" width="1672" height="941" alt="Cinematic portraits of Kimi Antonelli, Max Verstappen, and Lando Norris in a racing garage" fetchpriority="high">
       <section class="mode-select" aria-labelledby="main-title">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> SEASON 01 / PADDOCK</p>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> PADDOCK</p>
         <h1 id="main-title" tabindex="-1">FORMULA<span>.</span></h1>
         <div class="mode-list" role="group" aria-label="Game modes">
           <button data-page="race" class="mode current"><b>Grand Prix</b><span aria-hidden="true">›</span></button>
@@ -68,5 +70,15 @@
       <span class="keyboard-guide"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Back</span>
     </footer>
   </div>
+  <dialog id="startup" aria-label="FORMULA startup">
+    <div class="intro-grid" aria-hidden="true"></div>
+    <div class="intro-streaks" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="intro-stage">
+      <div class="intro-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="intro-logo">FORMULA<span>.</span></div>
+      <button id="play-intro" class="primary">Start FORMULA <span aria-hidden="true">›</span></button>
+    </div>
+    <button id="skip-intro">Skip intro</button>
+  </dialog>
 </body>
 </html>
