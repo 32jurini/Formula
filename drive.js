@@ -1,3 +1,6 @@
+import {createCockpit} from './cockpit.js?v=1';
+import {addTrackside} from './trackside.js?v=1';
+
 const status = document.querySelector('#status');
 
 async function load() {
@@ -28,11 +31,13 @@ function run(T, coordinates) {
   const renderer = new T.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   document.querySelector('#view').append(renderer.domElement);
   const scene = new T.Scene();
   scene.background = new T.Color('#9db8cf');
   scene.fog = new T.FogExp2('#9db8cf', .0015);
-  const camera = new T.PerspectiveCamera(70, 1, .2, 2000);
+  const camera = new T.PerspectiveCamera(61, 1, .075, 2000);
   scene.add(new T.HemisphereLight(0xdceaff, 0x5c6744, 2.3));
   const sunlight = new T.DirectionalLight(0xfff0da, 2.2);
   sunlight.position.set(-220, 350, 80);
@@ -51,10 +56,12 @@ function run(T, coordinates) {
   function strip(inner, outer, height, color) {
     const positions = [];
     const indices = [];
+    const uv = [];
     for (let i = 0; i <= count; i++) {
       for (const offset of [inner, outer]) {
         const point = samples[i].clone().addScaledVector(normals[i], offset);
         positions.push(point.x, height, point.z);
+        uv.push(offset * .8, i * 4.5);
       }
       if (i < count) {
         const j = i * 2;
@@ -64,11 +71,26 @@ function run(T, coordinates) {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     geometry.setIndex(indices);
+    geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     geometry.computeVertexNormals();
-    mesh(geometry, color);
+    return mesh(geometry, color);
   }
 
-  strip(-7.2, 7.2, 0, '#303238');
+  const road = strip(-7.2, 7.2, 0, '#949496');
+  const asphalt = document.createElement('canvas');
+  asphalt.width = asphalt.height = 128;
+  const surface = asphalt.getContext('2d');
+  const grit = surface.createImageData(128, 128);
+  for (let i=0;i<grit.data.length;i+=4) {
+    const tone=73+Math.random()*42;
+    grit.data.set([tone,tone,tone,255],i);
+  }
+  surface.putImageData(grit,0,0);
+  const grain = new T.CanvasTexture(asphalt);
+  grain.colorSpace = T.SRGBColorSpace;
+  grain.wrapS = grain.wrapT = T.RepeatWrapping;
+  grain.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  road.material.map = grain;
   strip(-6.25, -6.1, .018, '#f0eee7');
   strip(6.1, 6.25, .018, '#f0eee7');
   strip(-10, -7.2, -.03, '#666765');
@@ -87,6 +109,7 @@ function run(T, coordinates) {
     }
   }
   scene.add(barriers);
+  addTrackside(T, scene, samples, normals);
 
   const curbs = new T.InstancedMesh(new T.BoxGeometry(.78, .09, 6), new T.MeshStandardMaterial({color: '#ffffff'}), count);
   let curbCount = 0;
@@ -116,12 +139,10 @@ function run(T, coordinates) {
     item.position.set(x, y, z);
     return item;
   }
-  part(.82, .42, 3.8, 0, .43, 0, '#ff1801');
-  part(.38, .23, 2.15, 0, .36, 1.25, '#ff1801');
   part(1.85, .11, .49, 0, .24, 2.28, '#202124');
   part(1.55, .16, .45, 0, .83, -1.89, '#202124');
   part(1.34, .25, 1.8, 0, .32, -.37, '#28282b');
-  part(.66, .08, .64, 0, .71, .17, '#181818');
+  const driverView = createCockpit(T, car);
   for (const side of [-1, 1]) {
     for (const z of [-1.35, 1.32]) {
       const wheel = mesh(new T.CylinderGeometry(.34, .34, .32, 26), '#151515', car);
@@ -139,7 +160,7 @@ function run(T, coordinates) {
   const position = new T.Vector3();
   const look = new T.Vector3();
   let speed = 0, yaw = 0, steering = 0, elapsed = 0, lapStart = null, sector = 0;
-  let lastIndex = count - 4, invalid = false, cockpit = false;
+  let lastIndex = count - 4, invalid = false, cockpit = true;
   const bestKey = 'formula-albert-park-best';
   let best = null;
   try { best = Number(localStorage.getItem(bestKey)) || null; } catch {}
@@ -168,7 +189,7 @@ function run(T, coordinates) {
     cockpit = !cockpit;
     document.querySelector('#camera').textContent = cockpit ? 'Cockpit' : 'Chase';
   }
-  document.querySelector('#camera').textContent = 'Chase';
+  document.querySelector('#camera').textContent = 'Cockpit';
   document.querySelector('#camera').addEventListener('click', toggleCamera);
   document.querySelector('#reset').addEventListener('click', reset);
   window.addEventListener('keydown', event => {
@@ -201,7 +222,7 @@ function run(T, coordinates) {
     steering = T.MathUtils.damp(steering, input.steer, 7, dt);
     const grip = (offTrack ? 5.4 : 14 + .0028 * speed * speed);
     const yawLimit = grip / Math.max(speed, 1);
-    yaw += T.MathUtils.clamp(steering * speed * .091, -yawLimit, yawLimit) * dt;
+    yaw -= T.MathUtils.clamp(steering * speed * .091, -yawLimit, yawLimit) * dt;
     position.x += speed * Math.sin(yaw) * dt;
     position.z += speed * Math.cos(yaw) * dt;
 
@@ -269,10 +290,11 @@ function run(T, coordinates) {
     }
     car.position.copy(position);
     car.rotation.y = yaw;
+    driverView.update(speed, steering);
     const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
-    const offset = cockpit ? .13 : -6.2;
-    camera.position.set(position.x + offset * forwardX, cockpit ? 1.12 : 2.8, position.z + offset * forwardZ);
-    look.set(position.x + 13 * forwardX, cockpit ? .97 : .9, position.z + 13 * forwardZ);
+    const offset = cockpit ? -.80 : -6.2;
+    camera.position.set(position.x + offset * forwardX, cockpit ? 1.16 : 2.8, position.z + offset * forwardZ);
+    look.set(position.x + 13 * forwardX, cockpit ? .94 : .9, position.z + 13 * forwardZ);
     camera.lookAt(look);
     speedOutput.textContent = Math.round(speed * 3.6);
     lapOutput.textContent = format(lapStart === null ? null : elapsed - lapStart);

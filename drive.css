@@ -20,3 +20,9 @@ footer { inset: auto 0 0; padding: 9px 4%; display: flex; flex-wrap: wrap; justi
   footer span { display: none; }
   #status { bottom: 106px; }
 }
+header { background: linear-gradient(#080808bf, #08080815); border: 0; }
+header strong { letter-spacing: .11em; }
+header a, footer a { text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.telemetry { border-right: 2px solid #ff1801; background: #101114dc; }
+.telemetry span { letter-spacing: .1em; }
+#status { border-bottom: 1px solid #ff1801; }
