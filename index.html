@@ -1,5 +1,62 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FORMULA | Motorsport</title><link rel="stylesheet" href="style.css?v=3"></head><body>
-<div class="shell"><header><a class="brand" href="#home"><i></i>FORMULA<span> / 01</span></a><nav id="nav"><button data-page="home" class="active">Home</button><button data-page="race">Race</button><button data-page="career">Career</button><button data-page="garage">Garage</button><button data-page="online">Online</button></nav><button class="profile" data-page="settings"><span class="avatar">NJ</span><span><b>NIKO</b><small>DRIVER PROFILE</small></span><span>⚙</span></button></header>
-<main id="home" class="page cinematic"><div class="cinematic-art" aria-hidden="true"></div><section class="mode-select"><div class="eyebrow"><span class="dot"></span> SEASON 01 / THE PADDOCK</div><h1>FORMULA<span>.</span></h1><p class="tagline">THE LIMIT IS YOURS.</p><div class="mode-list" aria-label="Game modes"><button data-page="race" class="mode current"><span>01</span><b>GRAND PRIX</b><i>↗</i></button><button data-page="career" class="mode"><span>02</span><b>DRIVER CAREER</b><i>↗</i></button><button data-page="garage" class="mode"><span>03</span><b>GARAGE</b><i>↗</i></button><button data-page="online" class="mode"><span>04</span><b>MULTIPLAYER</b><i>↗</i></button><div class="mode-divider"></div><button data-page="settings" class="mode secondary"><span>05</span><b>SETTINGS</b><i>↗</i></button></div><div class="mode-description"><span class="eyebrow">01 / RACE WEEKEND</span><p>Take your place on the grid. Choose your circuit, conditions and race distance.</p></div></section><div class="season-mark"><span>FORMULA / MOTORSPORT</span><strong>01</strong><span>DEVELOPMENT SEASON</span></div><div class="cinematic-bottom"><span>F-01 / NEXT GENERATION RACING</span><span>SELECT A MODE <b>↵</b></span></div></main>
-<main id="detail" class="page" hidden><div class="detail-head"><button data-page="home" class="back">← BACK TO HOME</button><div class="eyebrow" id="sectionTag"></div><h2 id="sectionTitle"></h2><p id="sectionDesc"></p></div><div id="panel"></div></main>
-<footer><span><span class="dot"></span> FORMULA DEVELOPMENT BUILD</span><span>MENU RELEASE 01 &nbsp; / &nbsp; <button data-page="settings">SETTINGS</button></span></footer></div><script src="app.js?v=3"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b0e">
+  <title>FORMULA | Motorsport</title>
+  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="menu.css?v=4">
+  <script src="app.js?v=4" defer></script>
+  <script src="menu.js?v=4" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <a class="brand" href="#home" aria-label="Formula home"><i aria-hidden="true"></i>FORMULA</a>
+      <nav id="nav" aria-label="Sections" hidden>
+        <button data-page="home">Home</button>
+        <button data-page="race">Grand Prix</button>
+        <button data-page="career">Career</button>
+        <button data-page="garage">Garage</button>
+        <button data-page="online">Multiplayer</button>
+      </nav>
+      <button class="profile" data-page="settings" aria-label="Driver profile and settings">
+        <span class="avatar" aria-hidden="true">N</span>
+        <span><b>NIKO</b><small>DRIVER PROFILE</small></span>
+      </button>
+    </header>
+    <main id="home" class="cinematic">
+      <img class="cinematic-art" src="drivers.svg" width="1599" height="900" alt="" fetchpriority="high">
+      <section class="mode-select" aria-labelledby="main-title">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> SEASON 01 / PADDOCK</p>
+        <h1 id="main-title" tabindex="-1">FORMULA<span>.</span></h1>
+        <div class="mode-list" role="group" aria-label="Game modes">
+          <button data-page="race" class="mode current"><b>Grand Prix</b><span aria-hidden="true">↗</span></button>
+          <button data-page="career" class="mode"><b>Driver Career</b><span aria-hidden="true">↗</span></button>
+          <button data-page="garage" class="mode"><b>Garage</b><span aria-hidden="true">↗</span></button>
+          <button data-page="online" class="mode"><b>Multiplayer</b><span aria-hidden="true">↗</span></button>
+          <button data-page="settings" class="mode secondary"><b>Settings</b><span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="mode-description" aria-live="polite">
+          <span class="eyebrow">RACE WEEKEND</span>
+          <p>Choose your circuit, weather and race distance.</p>
+        </div>
+      </section>
+    </main>
+    <main id="detail" class="page" hidden>
+      <div class="detail-head">
+        <button data-page="home" class="back">← Back to paddock</button>
+        <div class="eyebrow" id="sectionTag"></div>
+        <h2 id="sectionTitle" tabindex="-1"></h2>
+        <p id="sectionDesc"></p>
+      </div>
+      <div id="panel" class="panel-grid"></div>
+    </main>
+    <footer>
+      <span>FORMULA / DEVELOPMENT BUILD</span>
+      <span class="keyboard-guide"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Back</span>
+    </footer>
+  </div>
+</body>
+</html>
