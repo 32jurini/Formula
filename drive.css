@@ -72,3 +72,9 @@ header strong { font-size: clamp(.75rem, 1.5vw, 1rem); }
 .wheel-help-control:hover { border-color: #87d2b3; }
 .wheel-help-control small { grid-column: 1 / -1; color: #c1cbd1; line-height: 1.35; }
 .wheel-help-control kbd { background: #10151b; border: 1px solid #60707c; padding: 1px 5px; }
+
+/* Keep session prompts clear of the instrument cluster. */
+#status { top: 75px; bottom: auto; max-width: min(420px,45vw); }
+@media (max-width: 640px) {
+  #status { top: 145px; max-width: 75vw; }
+}

@@ -1,7 +1,7 @@
 import {makeSteeringWheel} from './steering-wheel.js?v=3';
 
 export function createCockpit(graphics, car) {
-  const {material,texture,tube,oval,panel,vertexMesh}=graphics;
+  const {material,texture,tube,oval,vertexMesh}=graphics;
   const red = material('body lacquer','#b90e0a',{gloss:.64});
   const dark = material('cockpit hardware','#17191d',{gloss:.26});
   const weave = document.createElement('canvas');
@@ -52,8 +52,16 @@ export function createCockpit(graphics, car) {
   for (const side of [-1, 1]) {
     pipe([[side*.43,.67,.37],[side*.63,.83,.46],[side*.79,.84,.49]], .021, dark);
     oval("mirror housing",.126,.043,.075,red,car,side*.79,.85,.47);
-    const mirror=panel('mirror glass',.19,.059,material('mirror surface','#7d929e',{gloss:.74}),car,side*.79,.854,.411);
-    mirror.rotation.y = side * .26;
+    const glass=[0,0,0], faces=[];
+    for(let i=0;i<24;i++){
+      const angle=i*Math.PI/12;
+      glass.push(Math.cos(angle)*.086,Math.sin(angle)*.024,0);
+      faces.push(0,i+1,1+(i+1)%24);
+    }
+    const mirror=vertexMesh('rounded mirror glass',glass,faces,null,
+      material('mirror surface','#7d929e',{gloss:.74}),car);
+    mirror.position.set(side*.79,.854,.412);
+    mirror.rotation.y=side*.26;
     pipe([[side*.32,.38,1.01],[side*.76,.32,1.35]], .022, dark);
     pipe([[side*.25,.58,1.12],[side*.76,.38,1.31]], .016, dark);
   }

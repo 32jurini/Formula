@@ -1,5 +1,5 @@
 import {createRaceScene, shift, clamp, damp} from './babylon-scene.js?v=1';
-import {createCockpit} from './cockpit.js?v=5';
+import {createCockpit} from './cockpit.js?v=6';
 import {createWheelControls} from './wheel-controls.js?v=1';
 import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=2';
 import {addTrackside} from './trackside.js?v=4';
@@ -428,7 +428,7 @@ function run(B, coordinates) {
     const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
     const offset = cockpit ? -.82 : -6.2;
     camera.position.set(position.x + offset * forwardX, position.y + (cockpit ? 1.125 : 2.8) + offset * Math.sin(pitch), position.z + offset * forwardZ);
-    look.set(position.x + 13 * forwardX, position.y + (cockpit ? .94 : .9) + 13 * Math.sin(pitch), position.z + 13 * forwardZ);
+    look.set(position.x + 13 * forwardX, position.y + (cockpit ? .52 : .9) + 13 * Math.sin(pitch), position.z + 13 * forwardZ);
     camera.setTarget(look);
     speedOutput.textContent = Math.round(speed * 3.6);
     lapOutput.textContent = format(lapStart === null ? null : elapsed - lapStart);
