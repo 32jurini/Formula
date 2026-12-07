@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Time Trial | FORMULA</title>
-  <link rel="stylesheet" href="./drive.css?v=6">
+  <link rel="stylesheet" href="./drive.css?v=7">
   <link rel="stylesheet" href="./controller.css?v=1">
 </head>
 <body>
@@ -52,6 +52,13 @@
       <label>Wing setup<select name="wing"><option value="-1">Low drag</option><option value="0" selected>Balanced</option><option value="1">High downforce</option></select></label>
       <label>Front brake bias<select name="bias"><option value="55">55% · rearward</option><option value="58" selected>58% · balanced</option><option value="62">62% · forward</option></select></label>
       <label>On-throttle differential<select name="differential"><option value="35">35% · open</option><option value="55" selected>55% · balanced</option><option value="75">75% · locked</option></select></label>
+      <details class="motion-steering">
+      <summary>DualSense motion steering</summary>
+      <p class="motion-description">Pair over Bluetooth. Use your trackpad or mouse to enable motion, then hold the controller upright with the buttons facing you. Turn it like a wheel and drive with R2 and L2.</p>
+      <div class="motion-actions"><button type="button" data-motion-connect aria-pressed="false">Enable motion steering</button><button type="button" data-motion-center disabled>Recenter</button></div>
+      <meter min="-100" max="100" optimum="0" value="0" aria-label="Motion steering preview"></meter>
+      <p data-motion-status>Pair your DualSense over Bluetooth, then hold it upright like a wheel.</p>
+    </details>
       <button type="submit" class="race-primary">Release from pits</button>
       <a id="pit-back" href="./#race">Back to Play Now</a>
     </form>
@@ -65,6 +72,18 @@
   <dialog id="wheel-guide" aria-labelledby="wheel-guide-title">
     <div class="wheel-guide-head"><h2 id="wheel-guide-title">Steering wheel</h2><button id="wheel-guide-close">Done</button></div>
     <p>Use the keys or click labeled wheel controls in cockpit view. Hold Overtake and clutch. Q / E switches to manual shifting. Use the D-pad left and right to change setup options. Opening this panel pauses the session.</p>
+    <details class="motion-steering">
+      <summary>DualSense motion steering</summary>
+      <p class="motion-description">Pair over Bluetooth. Use your trackpad or mouse to enable motion, then hold the controller upright with the buttons facing you. Turn it like a wheel and drive with R2 and L2.</p>
+      <div class="motion-actions"><button type="button" data-motion-connect aria-pressed="false">Enable motion steering</button><button type="button" data-motion-center disabled>Recenter</button></div>
+      <meter min="-100" max="100" optimum="0" value="0" aria-label="Motion steering preview"></meter>
+      <p data-motion-status>Pair your DualSense over Bluetooth, then hold it upright like a wheel.</p>
+      <div class="motion-settings">
+        <label>Steering sensitivity <select data-motion-range><option value="36">High · 36°</option><option value="52">Standard · 52°</option><option value="70">Low · 70°</option></select></label>
+        <label><input type="checkbox" data-motion-invert> Invert steering</label>
+      </div>
+      <small>While driving, press V or the Create button to recenter.</small>
+    </details>
     <p id="race-pad-legend"></p>
     <div id="wheel-list"></div>
     <p><button id="wheel-return-pits" type="button">Restart from pit setup</button></p>
@@ -73,6 +92,6 @@
   <script src="./tracks/circuits.js?v=2"></script>
   <script src="./progression.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/babylonjs@8.31.1/babylon.js"></script>
-  <script type="module" src="./drive.js?v=11"></script>
+  <script type="module" src="./drive.js?v=12"></script>
 </body>
 </html>

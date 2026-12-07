@@ -127,7 +127,7 @@ export function navigateController(frame, root, back) {
     candidates[current<0?(direction>0?0:candidates.length-1):(current+direction+candidates.length)%candidates.length].focus();
   } else if(frame.pressed(0)){
     const action=focused??candidates[0];
-    if(action?.matches('button, a, summary')) action.click();
+    if(action?.matches('button, a, summary, input[type=checkbox]')) action.click();
     else action?.focus();
   }
 }
@@ -154,7 +154,7 @@ export function mountMenuController() {
   requestAnimationFrame(update);
 }
 
-export function mountRaceController({systems,guide,pitDialog,endDialog,phase,toggleCamera}) {
+export function mountRaceController({systems,guide,pitDialog,endDialog,phase,toggleCamera,recenterMotion}) {
   const pad=createController();
   const panel=document.querySelector('#wheel-list');
   const legend=document.querySelector('#race-pad-legend');
@@ -167,7 +167,7 @@ export function mountRaceController({systems,guide,pitDialog,endDialog,phase,tog
     hint.dataset.padKey=guideLabels.get(id);
     button.querySelector('kbd').after(hint);
   }
-  for(const [index,title] of [[7,'Throttle'],[6,'Brake'],...Array.from(raceBindings,([index,id])=>[index,actionTitles[id]]),[3,'Camera'],[9,'Open controls']]){
+  for(const [index,title] of [[7,'Throttle'],[6,'Brake'],...Array.from(raceBindings,([index,id])=>[index,actionTitles[id]]),[3,'Camera'],[8,'Recenter motion'],[9,'Open controls']]){
     const row=document.createElement('span'),key=document.createElement('kbd');
     key.dataset.padKey=index;
     row.append(key,document.createTextNode(' '+title));
@@ -198,6 +198,7 @@ export function mountRaceController({systems,guide,pitDialog,endDialog,phase,tog
       }
     }
     if(frame.pressed(3)) toggleCamera();
+    if(frame.pressed(8)) recenterMotion?.();
     if(frame.pressed(9) || frame.pressed(12)){
       release();
       document.querySelector('#wheel-guide-open').click();

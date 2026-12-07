@@ -96,3 +96,11 @@ header strong { font-size: clamp(.75rem, 1.5vw, 1rem); }
 .race-primary { background:#db291e; color:#fff; border:0; font-weight:750; padding:11px 14px; }
 #pit-back, #result-back { font-size:.88rem; }
 #result-back { display:inline-block; margin-left:9px; }
+
+.motion-steering { border:1px solid #495763; padding:9px 10px; border-radius:4px; background:#1b242c; }
+.motion-steering summary { cursor:pointer; font-weight:700; }
+.motion-steering .motion-description, .motion-steering [data-motion-status] { margin:8px 0; font-size:.82rem; line-height:1.38; }
+.motion-actions, .motion-settings { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.motion-actions button { padding:6px 8px; }
+.motion-steering meter { display:block; width:100%; margin-top:7px; accent-color:#8ee3b9; }
+.motion-settings { margin:8px 0; font-size:.82rem; }

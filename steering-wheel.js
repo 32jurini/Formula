@@ -112,8 +112,8 @@ export function makeSteeringWheel(graphics, car, {carbon, rubber, glove, cuff}) 
   }
 
   let lastDisplay='';
-  function update(speed, steering, data, lap, formatLap) {
-    wheel.rotation.z=steering*.77;
+  function update(speed, steering, data, lap, formatLap, motionAngle) {
+    wheel.rotation.z=motionAngle ?? steering*.77;
     const now=performance.now();
     for(const button of buttons.values()) {
       const hand=hands.get(Math.sign(button.control.x));

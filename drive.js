@@ -1,8 +1,9 @@
-import {mountRaceController} from './controller.js?v=1';
+import {mountMotionSteering} from './motion-steering.js?v=1';
+import {mountRaceController} from './controller.js?v=2';
 import {sampleCircuit, circuitClearance} from './circuit-geometry.js?v=1';
 import {difficulties, makeSetup, tyreState, gridCars} from './race-session.js?v=2';
 import {createRaceScene, shift, clamp, damp} from './babylon-scene.js?v=2';
-import {createCockpit} from './cockpit.js?v=6';
+import {createCockpit} from './cockpit.js?v=7';
 import {createWheelControls} from './wheel-controls.js?v=2';
 import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=3';
 import {addTrackside} from './trackside.js?v=6';
@@ -310,7 +311,10 @@ function run(B, coordinates) {
     guide.dialog.close();
     reset();
   });
-  const pollController=mountRaceController({systems,guide,pitDialog,endDialog,phase:()=>phase,toggleCamera});
+  const motion=mountMotionSteering();
+  const pollController=mountRaceController({
+    systems,guide,pitDialog,endDialog,phase:()=>phase,toggleCamera,recenterMotion:motion.center
+  });
 
   function endSession(title, reason) {
     phase='ended';
@@ -383,6 +387,7 @@ function run(B, coordinates) {
     }
     if (event.repeat) return;
     if (event.code === 'KeyC') toggleCamera();
+    if (event.code === 'KeyV') motion.center();
     if (event.code === 'KeyR') reset();
   });
   window.addEventListener('keyup', event => {
@@ -512,10 +517,13 @@ function run(B, coordinates) {
     last = now;
     const active = new Set([...Array.from(keys, key => controlMap[key]), ...touches.values()]);
     const pad=pollController(now);
+    const tilt=motion.poll(now);
+    const keySteer=Number(active.has('right'))-Number(active.has('left'));
+    const driving=phase==='active'&&!guide.dialog.open;
     const input = {
-      throttle: Math.max(Number(active.has('throttle')), pad?.throttle ?? 0),
-      brake: Math.max(Number(active.has('brake')), pad?.brake ?? 0),
-      steer: Number(active.has('right')) - Number(active.has('left')) || (pad?.steer ?? 0)
+      throttle: Math.max(Number(active.has('throttle')), pad?.throttle ?? (driving?tilt?.throttle??0:0)),
+      brake: Math.max(Number(active.has('brake')), pad?.brake ?? (driving?tilt?.brake??0:0)),
+      steer: keySteer || (tilt?.steer ?? pad?.steer ?? 0)
     };
     if (!guide.dialog.open && (phase==='active'||phase==='release')) remainder += dt;
     while (remainder >= 1 / 120) {
@@ -533,7 +541,8 @@ function run(B, coordinates) {
     shadow.rotation.set(-Math.PI/2-pitch,yaw,0);
     const currentLap = lapStart === null ? null : elapsed - lapStart;
     const data = systems.data;
-    driverView.update(speed, steering, data, currentLap, format);
+    const wheelAngle=phase==='release'||phase==='ended'||keySteer ? null : tilt?.angle;
+    driverView.update(speed, steering, data, currentLap, format,wheelAngle);
     wingHinge.rotation.x = damp(wingHinge.rotation.x, data.drs ? -.65 : 0, 10, dt);
     if(ai && (phase==='active'||phase==='ended')) {
       ai.render();

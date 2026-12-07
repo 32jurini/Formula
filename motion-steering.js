@@ -1,0 +1,182 @@
+// DualSense reports are the same extended USB and Bluetooth reports used by Prestiege.
+const filters=[0x0ce6,0x0df2].map(productId=>({vendorId:0x054c,productId}));
+const deg=180/Math.PI;
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+
+export function readSteeringReport(reportId,data) {
+  const offset=reportId===0x01&&data.byteLength===63 ? 0 : reportId===0x31&&data.byteLength===77 ? 1 : -1;
+  if(offset<0) return null;
+  const accel=[21,23,25].map(index=>data.getInt16(offset+index,true));
+  const gyro=[15,17,19].map(index=>data.getInt16(offset+index,true)/16);
+  return {accel,gyro,
+    brake:data.getUint8(offset+4)/255,
+    throttle:data.getUint8(offset+5)/255,
+    time:data.getUint32(offset+27,true)};
+}
+
+export function steeringAngle(center, current) {
+  const cross=center[0]*current[1]-center[1]*current[0];
+  const dot=center[0]*current[0]+center[1]*current[1];
+  return Math.atan2(cross,dot)*deg;
+}
+
+export function steeringInput(angle, range=52, invert=false) {
+  const travel=Math.max(0,Math.abs(angle)-2.5)/(range-2.5);
+  return (invert?-1:1)*Math.sign(angle)*clamp(travel,0,1)**1.18;
+}
+
+export function createTiltFilter() {
+  let center=null, sum=[0,0,0], stableTime=0, angle=0;
+  function recenter(){
+    center=null;sum=[0,0,0];stableTime=0;angle=0;
+  }
+  function sample({accel,gyro},dt) {
+    const strength=Math.hypot(...accel);
+    const vertical=Math.hypot(accel[0],accel[1]);
+    if(strength<256||vertical<strength*.43){
+      if(!center) {stableTime=0;sum.fill(0);}
+      return center ? {angle} : null;
+    }
+    if(!center){
+      if(Math.hypot(...gyro)>16){stableTime=0;sum.fill(0);return null;}
+      stableTime+=dt;
+      accel.forEach((a,i)=>sum[i]+=a*dt);
+      if(stableTime>=.26) center=sum.map(a=>a/stableTime);
+      return center ? {angle:0} : null;
+    }
+    const g=Math.hypot(...center);
+    // Reject brief jolts, then settle back onto gravity without integrating drift.
+    if(strength<g*.72||strength>g*1.28) return {angle};
+    const measured=clamp(steeringAngle(center,accel),-95,95);
+    angle+=(measured-angle)*(1-Math.exp(-dt/.049));
+    return {angle};
+  }
+  return {sample,recenter};
+}
+
+export function mountMotionSteering() {
+  const hid=navigator.hid;
+  const widgets=[...document.querySelectorAll('.motion-steering')];
+  const tilt=createTiltFilter();
+  let device=null,pending=false,calibrated=false,angle=0,lastTime=null,lastReport=0,connectedAt=0;
+  let throttle=0,brake=0,transport='',range=52,inverted=false;
+  let emptyMessage='Pair your DualSense over Bluetooth, then hold it upright like a wheel.';
+  try {
+    const saved=JSON.parse(localStorage.getItem('formula-motion-steering')??'null');
+    if([36,52,70].includes(saved?.range)) range=saved.range;
+    inverted=saved?.inverted===true;
+  } catch {}
+  function preferences() {
+    try {localStorage.setItem('formula-motion-steering',JSON.stringify({range,inverted}));} catch {}
+  }
+
+  function center() {
+    if(!device) return;
+    tilt.recenter(); calibrated=false; angle=0; lastTime=null;
+  }
+
+  function receive({reportId,data}) {
+    const sample=readSteeringReport(reportId,data);
+    if(!sample) return;
+    transport=reportId===0x31?'Bluetooth':'USB';
+    lastReport=performance.now();
+    const dt=lastTime===null?0:((sample.time-lastTime)>>>0)/3e6;
+    lastTime=sample.time;
+    throttle=sample.throttle; brake=sample.brake;
+    if(document.hidden || !document.hasFocus() || !(dt>0 && dt<.12)) return;
+    const pose=tilt.sample(sample,dt);
+    calibrated=pose!==null;
+    if(pose) angle=pose.angle;
+  }
+
+  async function disconnect(message) {
+    const old=device;
+    center();
+    device=null; lastReport=0; transport=''; throttle=brake=0;
+    emptyMessage=message;
+    old?.removeEventListener('inputreport',receive);
+    if(old?.opened) await old.close().catch(()=>{});
+    render(performance.now());
+  }
+
+  async function connect() {
+    if(pending) return;
+    if(device){await disconnect('Motion steering off. The left stick still works.');return;}
+    if(!hid){
+      emptyMessage='Use desktop Chrome or Edge for DualSense motion. The left stick still works.';
+      render(performance.now());
+      return;
+    }
+    pending=true;
+    render(performance.now());
+    try {
+      // Request from the button click so the browser can show its device chooser.
+      const [picked]=await hid.requestDevice({filters});
+      if(!picked) {emptyMessage='No DualSense selected. Pair it in Bluetooth settings, then retry.';return;}
+      if(!picked.opened) await picked.open();
+      device=picked; connectedAt=performance.now(); center();
+      device.addEventListener('inputreport',receive);
+      // Bluetooth initially sends basic button reports. This enables the sensor stream.
+      void picked.receiveFeatureReport(0x05).catch(()=>{});
+    } catch {
+      emptyMessage='The controller could not connect. Check Bluetooth, then retry.';
+    } finally {
+      pending=false; render(performance.now());
+    }
+  }
+
+  function currentMotion() {
+    return {steer:calibrated?steeringInput(angle,range,inverted):null,
+      angle:calibrated?clamp(angle,-80,80)*(inverted?-1:1)/deg:null,throttle,brake};
+  }
+
+  function render(now) {
+    const recent=Boolean(device&&lastReport&&now-lastReport<320);
+    const stale=device&&now-(lastReport||connectedAt)>1500;
+    const value=recent&&calibrated?steeringInput(angle,range,inverted):0;
+    const message=!device?emptyMessage:stale?'No motion data. Reconnect your DualSense or use the left stick.':
+      calibrated&&recent?transport+' · '+(Math.abs(angle)<2.5?'Centered':Math.round(Math.abs(angle))+'° '+(value<0?'left':'right')):
+      'Hold the controller upright and still to center the wheel.';
+    for(const widget of widgets){
+      const button=widget.querySelector('[data-motion-connect]');
+      const recenter=widget.querySelector('[data-motion-center]');
+      const line=widget.querySelector('[data-motion-status]');
+      const meter=widget.querySelector('meter');
+      button.disabled=pending;
+      button.textContent=device?'Disable motion steering':'Enable motion steering';
+      button.setAttribute('aria-pressed',String(Boolean(device)));
+      recenter.disabled=!device;
+      if(line.textContent!==message) line.textContent=message;
+      meter.value=Math.round(value*100);
+    }
+    return recent&&document.hasFocus()&&!document.hidden
+      ? currentMotion() : null;
+  }
+
+  for(const widget of widgets){
+    widget.querySelector('[data-motion-connect]').addEventListener('click',connect);
+    widget.querySelector('[data-motion-center]').addEventListener('click',center);
+    const sensitivity=widget.querySelector('[data-motion-range]');
+    const invert=widget.querySelector('[data-motion-invert]');
+    if(sensitivity){
+      sensitivity.value=String(range);
+      sensitivity.addEventListener('change',()=>{range=Number(sensitivity.value);preferences();});
+    }
+    if(invert){
+      invert.checked=inverted;
+      invert.addEventListener('change',()=>{inverted=invert.checked;preferences();});
+    }
+  }
+  hid?.addEventListener('disconnect',event=>{
+    if(event.device===device) void disconnect('DualSense disconnected. The left stick still works.');
+  });
+  let lastUI=0;
+  return {
+    center,
+    poll(now){
+      if(now-lastUI>90){lastUI=now;return render(now);}
+      if(!device || !lastReport || now-lastReport>=320 || document.hidden || !document.hasFocus()) return null;
+      return currentMotion();
+    }
+  };
+}

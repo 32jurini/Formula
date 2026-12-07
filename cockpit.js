@@ -1,4 +1,4 @@
-import {makeSteeringWheel} from './steering-wheel.js?v=3';
+import {makeSteeringWheel} from './steering-wheel.js?v=4';
 
 export function createCockpit(graphics, car) {
   const {material,texture,tube,oval,vertexMesh}=graphics;
