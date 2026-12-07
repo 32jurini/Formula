@@ -1,8 +1,9 @@
-import {makeSteeringWheel} from './steering-wheel.js?v=2';
+import {makeSteeringWheel} from './steering-wheel.js?v=3';
 
-export function createCockpit(T, car) {
-  const red = new T.MeshPhysicalMaterial({color: '#b90e0a', roughness: .21, clearcoat: 1, clearcoatRoughness: .16});
-  const dark = new T.MeshStandardMaterial({color: '#17191d', roughness: .42});
+export function createCockpit(graphics, car) {
+  const {material,texture,tube,oval,panel,vertexMesh}=graphics;
+  const red = material('body lacquer','#b90e0a',{gloss:.64});
+  const dark = material('cockpit hardware','#17191d',{gloss:.26});
   const weave = document.createElement('canvas');
   weave.width = weave.height = 32;
   const cloth = weave.getContext('2d');
@@ -12,32 +13,14 @@ export function createCockpit(T, car) {
     cloth.fillRect(x*4,y*4,4,4);
     cloth.fillStyle='#45474a'; cloth.fillRect(x*4,y*4,4,.7);
   }
-  const fiber = new T.CanvasTexture(weave);
-  fiber.colorSpace=T.SRGBColorSpace;
-  fiber.wrapS=fiber.wrapT=T.RepeatWrapping;
-  fiber.repeat.set(6,34);
-  const carbon = new T.MeshStandardMaterial({map:fiber,roughness:.47,metalness:.20});
-  const rubber = new T.MeshStandardMaterial({color: '#202020', roughness: .96});
-  const glove = new T.MeshStandardMaterial({color: '#333638', roughness: .95});
-  const cuff = new T.MeshStandardMaterial({color: '#16191d', roughness: .93});
-
-  function add(geometry, material, parent, x = 0, y = 0, z = 0) {
-    const mesh = new T.Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    parent.add(mesh);
-    return mesh;
-  }
-
-  function tube(parent, points, radius, material) {
-    const path = new T.CatmullRomCurve3(points.map(point => new T.Vector3(...point)));
-    return add(new T.TubeGeometry(path, 32, radius, 10, false), material, parent);
-  }
-
-  function oval(parent, material, x, y, z, sx, sy, sz) {
-    const item = add(new T.SphereGeometry(1, 22, 12), material, parent, x, y, z);
-    item.scale.set(sx, sy, sz);
-    return item;
-  }
+  const fiber=texture('carbon weave',weave);
+  fiber.uScale=6;
+  fiber.vScale=34;
+  const carbon=material('carbon fiber','#fff',{map:fiber,gloss:.27});
+  const rubber=material('rim rubber','#292a2b');
+  const glove=material('glove textile','#242a30',{gloss:.11});
+  const cuff=material('suit sleeve','#171b22');
+  const pipe=(points,radius,finish)=>tube('cockpit structure',points,radius,finish,car);
 
   function bodyPanel(sections) {
     const points = [], faces = [];
@@ -51,13 +34,7 @@ export function createCockpit(T, car) {
         faces.push(a, b, a + 4, b, b + 4, a + 4);
       }
     }
-    const shape = new T.BufferGeometry();
-    shape.setAttribute('position', new T.Float32BufferAttribute(points, 3));
-    shape.setIndex(faces);
-    shape.computeVertexNormals();
-    const finish = red.clone();
-    finish.side = T.DoubleSide;
-    return add(shape, finish, car);
+    return vertexMesh('painted chassis',points,faces,null,red,car);
   }
 
   bodyPanel([[-2.06,.34,.65,.24],[-1.62,.64,.71,.22],[-.72,.71,.69,.22],
@@ -69,19 +46,17 @@ export function createCockpit(T, car) {
     [-.32,1.37,.62],[0,1.32,.96],[.32,1.37,.62],
     [.49,1.36,.16],[.56,1.25,-.44],[.52,.91,-.8]
   ];
-  tube(car, halo, .052, carbon);
-  tube(car, [[0,1.33,.96],[0,1.15,1.12],[0,.70,1.35],[0,.56,1.45]], .037, carbon);
+  pipe(halo, .052, carbon);
+  pipe([[0,1.33,.96],[0,1.15,1.12],[0,.70,1.35],[0,.56,1.45]], .037, carbon);
 
   for (const side of [-1, 1]) {
-    tube(car, [[side*.43,.67,.37],[side*.63,.83,.46],[side*.79,.84,.49]], .021, dark);
-    oval(car, red, side*.79,.85,.47,.126,.043,.075);
-    const mirror = add(new T.PlaneGeometry(.19,.059), new T.MeshPhysicalMaterial({
-      color: '#7d929e', metalness: .58, roughness: .2, side: T.DoubleSide
-    }), car, side*.79,.854,.411);
+    pipe([[side*.43,.67,.37],[side*.63,.83,.46],[side*.79,.84,.49]], .021, dark);
+    oval("mirror housing",.126,.043,.075,red,car,side*.79,.85,.47);
+    const mirror=panel('mirror glass',.19,.059,material('mirror surface','#7d929e',{gloss:.74}),car,side*.79,.854,.411);
     mirror.rotation.y = side * .26;
-    tube(car, [[side*.32,.38,1.01],[side*.76,.32,1.35]], .022, dark);
-    tube(car, [[side*.25,.58,1.12],[side*.76,.38,1.31]], .016, dark);
+    pipe([[side*.32,.38,1.01],[side*.76,.32,1.35]], .022, dark);
+    pipe([[side*.25,.58,1.12],[side*.76,.38,1.31]], .016, dark);
   }
 
-  return makeSteeringWheel(T, car, {carbon, rubber, glove, cuff});
+  return makeSteeringWheel(graphics, car, {carbon, rubber, glove, cuff});
 }

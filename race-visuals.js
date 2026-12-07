@@ -18,29 +18,30 @@ export function heightAt(id, fraction) {
   return y0 + (y1-y0)*blend;
 }
 
-export function addSky(T, scene) {
-  const dome = new T.Mesh(new T.SphereGeometry(1850,32,16),new T.ShaderMaterial({
-    side:T.BackSide, depthWrite:false,
-    vertexShader:`varying vec3 direction; void main(){
-      direction=position;
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-    }`,
-    fragmentShader:`varying vec3 direction; void main(){
-      vec3 ray=normalize(direction);
-      float h=max(0.,ray.y);
-      vec3 sky=mix(vec3(.59,.75,.88),vec3(.16,.40,.72),pow(h,.55));
+export function addSky(graphics) {
+  const {B,scene}=graphics;
+  const dome=B.MeshBuilder.CreateSphere('sky-dome',{diameter:3700,segments:24,sideOrientation:B.Mesh.BACKSIDE},scene);
+  const mat=new B.ShaderMaterial('daylight',scene,{
+    vertexSource:`precision highp float; attribute vec3 position;
+      uniform mat4 worldViewProjection; varying vec3 direction;
+      void main(){direction=position;gl_Position=worldViewProjection*vec4(position,1.);}`,
+    fragmentSource:`precision highp float; varying vec3 direction;
+      void main(){vec3 ray=normalize(direction);float h=max(0.,ray.y);
+      vec3 sky=mix(vec3(.72,.81,.91),vec3(.30,.57,.84),pow(h,.55));
       float sun=pow(max(0.,dot(ray,normalize(vec3(-.52,.63,.3)))),48.);
-      gl_FragColor=vec4(sky+vec3(.25,.17,.08)*sun,1.);
-      #include <colorspace_fragment>
-    }`
-  }));
-  dome.renderOrder = -10;
-  dome.frustumCulled = false;
-  scene.add(dome);
+      gl_FragColor=vec4(sky+vec3(.25,.17,.08)*sun,1.);}`
+  },{attributes:['position'],uniforms:['worldViewProjection']});
+  mat.disableDepthWrite=true;
+  mat.fogEnabled=false;
+  mat.backFaceCulling=false;
+  dome.material=mat;
+  dome.infiniteDistance=true;
+  dome.isPickable=false;
+  dome.renderingGroupId=0;
   return dome;
 }
 
-export function surfaceTexture(T, colors, repeat = 1) {
+export function surfaceTexture(graphics, colors, repeat = 1) {
   const tile=document.createElement('canvas');
   tile.width=tile.height=128;
   const ctx=tile.getContext('2d');
@@ -50,11 +51,7 @@ export function surfaceTexture(T, colors, repeat = 1) {
     ctx.fillStyle=colors[1+i%(colors.length-1)];
     ctx.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*3,1+Math.random()*2);
   }
-  const map=new T.CanvasTexture(tile);
-  map.colorSpace=T.SRGBColorSpace;
-  map.wrapS=map.wrapT=T.RepeatWrapping;
-  map.repeat.setScalar(repeat);
-  return map;
+  return graphics.texture('surface grain', tile, repeat);
 }
 
 export function trackMap(samples) {

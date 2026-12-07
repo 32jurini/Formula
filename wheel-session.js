@@ -8,7 +8,7 @@ export function createZoneLayout(normals, metresPerPoint) {
     const before = normals[(i+count-probe)%count];
     const middle = normals[i];
     const after = normals[(i+probe)%count];
-    return before.dot(middle) > .998 && after.dot(middle) > .998;
+    return before.x*middle.x + before.z*middle.z > .998 && after.x*middle.x + after.z*middle.z > .998;
   });
   let start = -1;
   for (let i=0; i<=count; i++) {
