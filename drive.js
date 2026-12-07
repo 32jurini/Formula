@@ -1,4 +1,4 @@
-import {createCockpit} from './cockpit.js?v=3';
+import {createCockpit} from './cockpit.js?v=4';
 import {createWheelControls} from './wheel-controls.js?v=1';
 import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=1';
 import {addTrackside} from './trackside.js?v=3';

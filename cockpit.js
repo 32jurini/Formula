@@ -1,4 +1,4 @@
-import {makeSteeringWheel} from './steering-wheel.js?v=1';
+import {makeSteeringWheel} from './steering-wheel.js?v=2';
 
 export function createCockpit(T, car) {
   const red = new T.MeshPhysicalMaterial({color: '#b90e0a', roughness: .21, clearcoat: 1, clearcoatRoughness: .16});

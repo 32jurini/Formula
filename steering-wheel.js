@@ -61,7 +61,7 @@ export function makeSteeringWheel(T, car, {carbon, rubber, glove, cuff}) {
   const hitMeshes=[];
   const buttons=new Map();
   for(const control of controls) {
-    const {x,y,label,id,dial,paddle,color}=control;
+    const {x,y,label,id,dial,paddle, color = '#343b44'}=control;
     const radius=dial ? .024 : paddle ? .017 : .016;
     const z=paddle ? .035 : -.029;
     const housing=add(paddle ? new T.BoxGeometry(.033,.044,.008) :
