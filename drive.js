@@ -1,9 +1,16 @@
-import {createCockpit} from './cockpit.js?v=1';
-import {addTrackside} from './trackside.js?v=1';
+import {createCockpit} from './cockpit.js?v=2';
+import {addTrackside} from './trackside.js?v=2';
+
+import {addSky, heightAt, surfaceTexture, trackMap} from './race-visuals.js?v=1';
 
 const status = document.querySelector('#status');
 
-const mode = new URLSearchParams(location.search).get('mode');
+const params = new URLSearchParams(location.search);
+const mode = params.get('mode');
+const isCampaign = mode === 'team' || mode === 'career';
+const track = (isCampaign ? null : trackCatalog.find(item => item.id === params.get('track'))) ?? trackCatalog[0];
+document.querySelector('#track-name').textContent = track.name;
+document.title = track.name + ' Time Trial | FORMULA';
 const campaign = mode === 'team' || mode === 'career' ? progression.read(mode) : null;
 const campaignRound = campaign && campaign.round < progression.rounds.length
   ? progression.schedule(mode, campaign) : null;
@@ -18,7 +25,7 @@ if (campaignRound) {
 async function load() {
   const [THREE, response] = await Promise.all([
     import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),
-    fetch('./tracks/albert-park.geojson')
+    fetch('./tracks/' + track.id + '.geojson')
   ]);
   if (!response.ok) throw Error('Circuit data unavailable');
   const data = await response.json();
@@ -33,12 +40,15 @@ function run(T, coordinates) {
   if (raw[0].distanceTo(raw.at(-1)) < 1) raw.pop();
   const route = new T.CatmullRomCurve3(raw, true, 'centripetal');
   route.arcLengthDivisions = 4096;
-  const samples = route.getSpacedPoints(900);
+  const samples = route.getSpacedPoints(Math.ceil(route.getLength() / 5));
   const count = samples.length - 1;
   const normals = samples.map((_, i) => {
     const direction = samples[(i + 1) % count].clone().sub(samples[(i + count - 1) % count]).normalize();
     return new T.Vector3(direction.z, 0, -direction.x);
   });
+  samples.forEach((point, i) => { point.y = heightAt(track.id, i / count); });
+  const renderMap = trackMap(samples);
+  const segmentLength = route.getLength() / count;
 
   const renderer = new T.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
@@ -48,10 +58,11 @@ function run(T, coordinates) {
   document.querySelector('#view').append(renderer.domElement);
   const scene = new T.Scene();
   scene.background = new T.Color('#9db8cf');
-  scene.fog = new T.FogExp2('#9db8cf', .0015);
-  const camera = new T.PerspectiveCamera(61, 1, .075, 2000);
-  scene.add(new T.HemisphereLight(0xdceaff, 0x5c6744, 2.3));
-  const sunlight = new T.DirectionalLight(0xfff0da, 2.2);
+  scene.fog = new T.FogExp2('#aabed1', .00094);
+  const sky = addSky(T, scene);
+  const camera = new T.PerspectiveCamera(58, 1, .055, 2230);
+  scene.add(new T.HemisphereLight(0xdceaff, 0x666153, 1.5));
+  const sunlight = new T.DirectionalLight(0xfff4df, 2.75);
   sunlight.position.set(-220, 350, 80);
   scene.add(sunlight);
 
@@ -61,18 +72,21 @@ function run(T, coordinates) {
     return item;
   }
 
-  const ground = mesh(new T.PlaneGeometry(6500, 6500), '#546943');
+  const dry = track.setting === 'desert';
+  const ground = mesh(new T.PlaneGeometry(8000, 8000), '#fff');
+  ground.material.map = surfaceTexture(T, dry ? ['#a18b68','#ac9673','#927c5d'] :
+    ['#525d37','#596841','#4b5632','#626940'], 400);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -.11;
+  ground.position.y = -.22;
 
-  function strip(inner, outer, height, color) {
+  function strip(inner, outer, height, color, falloff = 0) {
     const positions = [];
     const indices = [];
     const uv = [];
     for (let i = 0; i <= count; i++) {
       for (const offset of [inner, outer]) {
         const point = samples[i].clone().addScaledVector(normals[i], offset);
-        positions.push(point.x, height, point.z);
+        positions.push(point.x, point.y + height - falloff * Number(offset === outer), point.z);
         uv.push(offset * .8, i * 4.5);
       }
       if (i < count) {
@@ -86,6 +100,21 @@ function run(T, coordinates) {
     geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     geometry.computeVertexNormals();
     return mesh(geometry, color);
+  }
+
+  const vergeTexture = surfaceTexture(T, dry ? ['#ab9878','#99876b','#b19d7a'] :
+    ['#52663b','#5f7144','#485b33','#626b41']);
+  for (const side of [-1, 1]) {
+    const verge = strip(side * 10, side * 19, -.085, '#fff', .06);
+    verge.material.map = vergeTexture;
+    if (track.id !== 'suzuka') {
+      const slope = strip(side * 19, side * 64, -.15, '#fff', 0);
+      const meshPosition = slope.geometry.attributes.position;
+      for (let i=1;i<meshPosition.count;i+=2) meshPosition.setY(i,-.21);
+      meshPosition.needsUpdate=true;
+      slope.geometry.computeVertexNormals();
+      slope.material.map = vergeTexture;
+    }
   }
 
   const road = strip(-7.2, 7.2, 0, '#949496');
@@ -108,22 +137,22 @@ function run(T, coordinates) {
   strip(-10, -7.2, -.03, '#666765');
   strip(7.2, 10, -.03, '#666765');
 
-  const barrierGeometry = new T.BoxGeometry(.48, .95, 6.4);
-  const barriers = new T.InstancedMesh(barrierGeometry, new T.MeshStandardMaterial({color: '#777b7c'}), count * 2);
+  const barrierGeometry = new T.BoxGeometry(.44, .87, segmentLength + .12);
+  const barriers = new T.InstancedMesh(barrierGeometry, new T.MeshStandardMaterial({color: '#90989a', roughness: .61}), count * 2);
   const instance = new T.Object3D();
   for (let i = 0; i < count; i++) {
     for (const [side, offset] of [[0, -10], [1, 10]]) {
       instance.position.copy(samples[i]).addScaledVector(normals[i], offset);
-      instance.position.y = .47;
+      instance.position.y += .43;
       instance.rotation.y = Math.atan2(-normals[i].z, normals[i].x);
       instance.updateMatrix();
       barriers.setMatrixAt(i * 2 + side, instance.matrix);
     }
   }
   scene.add(barriers);
-  addTrackside(T, scene, samples, normals);
+  addTrackside(T, scene, samples, normals, track.setting);
 
-  const curbs = new T.InstancedMesh(new T.BoxGeometry(.78, .09, 6), new T.MeshStandardMaterial({color: '#ffffff'}), count);
+  const curbs = new T.InstancedMesh(new T.BoxGeometry(.84, .07, segmentLength), new T.MeshStandardMaterial({color: '#ffffff'}), count);
   let curbCount = 0;
   for (let i = 0; i < count; i++) {
     const before = normals[(i + count - 2) % count];
@@ -131,7 +160,7 @@ function run(T, coordinates) {
     const turn = before.x * after.z - before.z * after.x;
     if (Math.abs(turn) < .052) continue;
     instance.position.copy(samples[i]).addScaledVector(normals[i], -Math.sign(turn) * 6.65);
-    instance.position.y = .035;
+    instance.position.y += .028;
     instance.rotation.y = Math.atan2(-normals[i].z, normals[i].x);
     instance.updateMatrix();
     curbs.setMatrixAt(curbCount, instance.matrix);
@@ -142,7 +171,19 @@ function run(T, coordinates) {
 
   const line = mesh(new T.BoxGeometry(12.3, .027, .26), '#f2f2f2');
   line.rotation.y = Math.atan2(-normals[0].z, normals[0].x);
-  line.position.copy(samples[0]).setY(.026);
+  line.position.copy(samples[0]);
+  line.position.y += .026;
+
+  const shadowTile = document.createElement('canvas');
+  shadowTile.width = shadowTile.height = 64;
+  const shadowContext = shadowTile.getContext('2d');
+  const shadowGradient = shadowContext.createRadialGradient(32, 32, 7, 32, 32, 31);
+  shadowGradient.addColorStop(0, '#000b'); shadowGradient.addColorStop(1, '#0000');
+  shadowContext.fillStyle = shadowGradient; shadowContext.fillRect(0, 0, 64, 64);
+  const shadow = new T.Mesh(new T.PlaneGeometry(2.9, 6.1),new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(shadowTile), transparent: true, depthWrite: false
+  }));
+  scene.add(shadow);
 
   const car = new T.Group();
   scene.add(car);
@@ -173,7 +214,7 @@ function run(T, coordinates) {
   const look = new T.Vector3();
   let speed = 0, yaw = 0, steering = 0, elapsed = 0, lapStart = null, sector = 0;
   let lastIndex = count - 4, invalid = false, cockpit = true;
-  const bestKey = 'formula-albert-park-best';
+  const bestKey = 'formula-' + track.id + '-best';
   let best = null;
   let roundRecorded = false;
   try { best = Number(localStorage.getItem(bestKey)) || null; } catch {}
@@ -226,9 +267,20 @@ function run(T, coordinates) {
     }
   }
 
+  function distanceAlongGround(point) {
+    return (position.x - point.x) ** 2 + (position.z - point.z) ** 2;
+  }
+
+  function roadHeight(index) {
+    const origin = samples[index];
+    const along = (position.x - origin.x) * -normals[index].z + (position.z - origin.z) * normals[index].x;
+    const neighbor = samples[(index + (along >= 0 ? 1 : -1) + count) % count];
+    return T.MathUtils.lerp(origin.y, neighbor.y, Math.min(1, Math.abs(along)/segmentLength));
+  }
+
   function step(dt, input) {
     elapsed += dt;
-    const offTrack = position.distanceTo(samples[lastIndex]) > 7;
+    const offTrack = distanceAlongGround(samples[lastIndex]) > 49;
     const power = Math.max(2.6, 13 - .105 * speed);
     const drag = .23 + speed * speed * .0011 + (offTrack ? 3.4 : 0);
     speed = T.MathUtils.clamp(speed + (input.throttle * power - input.brake * 18 - drag) * dt, 0, 98);
@@ -244,11 +296,11 @@ function run(T, coordinates) {
     // Search locally to keep progress on the current section at nearby corners.
     for (let shift = -12; shift <= 12; shift++) {
       const i = (lastIndex + shift + count) % count;
-      const candidate = position.distanceToSquared(samples[i]);
+      const candidate = distanceAlongGround(samples[i]);
       if (candidate < distance) { distance = candidate; closest = i; }
     }
     if (distance > 11 * 11) {
-      const inward = samples[closest].clone().sub(position).normalize();
+      const inward = samples[closest].clone().sub(position).setY(0).normalize();
       position.addScaledVector(inward, Math.sqrt(distance) - 10.8);
       speed *= .65;
     }
@@ -286,6 +338,7 @@ function run(T, coordinates) {
       invalid = false;
     }
     lastIndex = closest;
+    position.y = roadHeight(closest);
   }
 
   function resize() {
@@ -313,21 +366,31 @@ function run(T, coordinates) {
       remainder -= 1 / 120;
     }
     car.position.copy(position);
-    car.rotation.y = yaw;
+    const next = samples[(lastIndex + 1) % count];
+    const prev = samples[(lastIndex + count - 1) % count];
+    const facing = Math.cos(yaw - Math.atan2(-normals[lastIndex].z, normals[lastIndex].x));
+    const pitch = Math.atan2(next.y - prev.y, 2 * segmentLength) * facing;
+    car.rotation.set(-pitch, yaw, 0, 'YXZ');
+    shadow.position.copy(position).addScaledVector(normals[lastIndex], .22);
+    shadow.position.y += .028;
+    shadow.quaternion.copy(car.quaternion);
+    shadow.rotateX(-Math.PI / 2);
     driverView.update(speed, steering);
     const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
-    const offset = cockpit ? -.80 : -6.2;
-    camera.position.set(position.x + offset * forwardX, cockpit ? 1.16 : 2.8, position.z + offset * forwardZ);
-    look.set(position.x + 13 * forwardX, cockpit ? .94 : .9, position.z + 13 * forwardZ);
+    const offset = cockpit ? -.82 : -6.2;
+    camera.position.set(position.x + offset * forwardX, position.y + (cockpit ? 1.125 : 2.8) + offset * Math.sin(pitch), position.z + offset * forwardZ);
+    look.set(position.x + 13 * forwardX, position.y + (cockpit ? .94 : .9) + 13 * Math.sin(pitch), position.z + 13 * forwardZ);
     camera.lookAt(look);
     speedOutput.textContent = Math.round(speed * 3.6);
     lapOutput.textContent = format(lapStart === null ? null : elapsed - lapStart);
     bestOutput.textContent = format(best);
+    sky.position.copy(camera.position);
+    renderMap(position);
     renderer.render(scene, camera);
   });
 }
 
 load().catch(error => {
-  status.textContent = 'Albert Park could not load. Check WebGL and refresh to try again.';
+  status.textContent = track.name + ' could not load. Check WebGL and refresh to try again.';
   console.error(error);
 });

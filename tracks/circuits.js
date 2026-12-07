@@ -1,11 +1,26 @@
-const circuits = [
-  'Albert Park Circuit', 'Shanghai International Circuit',
-  'Suzuka International Racing Course', 'Miami International Autodrome',
-  'Circuit Gilles Villeneuve', 'Circuit de Monaco', 'Circuit de Barcelona-Catalunya',
-  'Red Bull Ring', 'Silverstone Circuit', 'Circuit de Spa-Francorchamps',
-  'Hungaroring', 'Circuit Zandvoort', 'Autodromo Nazionale Monza', 'Madring',
-  'Baku City Circuit', 'Sepang International Circuit', 'Marina Bay Street Circuit',
-  'Circuit of the Americas', 'Autódromo Hermanos Rodríguez',
-  'Autódromo José Carlos Pace / Interlagos', 'Las Vegas Strip Circuit',
-  'Lusail International Circuit', 'Yas Marina Circuit'
+const trackCatalog = [
+  {"id": "albert-park", "name": "Albert Park Circuit", "setting": "circuit"},
+  {"id": "shanghai", "name": "Shanghai International Circuit", "setting": "circuit"},
+  {"id": "suzuka", "name": "Suzuka International Racing Course", "setting": "circuit"},
+  {"id": "miami", "name": "Miami International Autodrome", "setting": "city"},
+  {"id": "montreal", "name": "Circuit Gilles Villeneuve", "setting": "city"},
+  {"id": "monaco", "name": "Circuit de Monaco", "setting": "city"},
+  {"id": "barcelona", "name": "Circuit de Barcelona-Catalunya", "setting": "circuit"},
+  {"id": "red-bull-ring", "name": "Red Bull Ring", "setting": "circuit"},
+  {"id": "silverstone", "name": "Silverstone Circuit", "setting": "circuit"},
+  {"id": "spa", "name": "Circuit de Spa-Francorchamps", "setting": "circuit"},
+  {"id": "hungaroring", "name": "Hungaroring", "setting": "circuit"},
+  {"id": "zandvoort", "name": "Circuit Zandvoort", "setting": "circuit"},
+  {"id": "monza", "name": "Autodromo Nazionale Monza", "setting": "circuit"},
+  {"id": "madring", "name": "Madring", "setting": "city"},
+  {"id": "baku", "name": "Baku City Circuit", "setting": "city"},
+  {"id": "sepang", "name": "Sepang International Circuit", "setting": "circuit"},
+  {"id": "singapore", "name": "Marina Bay Street Circuit", "setting": "city"},
+  {"id": "austin", "name": "Circuit of the Americas", "setting": "circuit"},
+  {"id": "mexico-city", "name": "Autódromo Hermanos Rodríguez", "setting": "city"},
+  {"id": "interlagos", "name": "Autódromo José Carlos Pace / Interlagos", "setting": "circuit"},
+  {"id": "las-vegas", "name": "Las Vegas Strip Circuit", "setting": "city"},
+  {"id": "lusail", "name": "Lusail International Circuit", "setting": "desert"},
+  {"id": "yas-marina", "name": "Yas Marina Circuit", "setting": "desert"}
 ];
+const circuits = trackCatalog.map(track => track.name);

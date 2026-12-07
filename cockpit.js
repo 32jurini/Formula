@@ -1,9 +1,23 @@
 export function createCockpit(T, car) {
-  const red = new T.MeshPhysicalMaterial({color: '#b90e0a', roughness: .26, clearcoat: .85, clearcoatRoughness: .21});
+  const red = new T.MeshPhysicalMaterial({color: '#b90e0a', roughness: .21, clearcoat: 1, clearcoatRoughness: .16});
   const dark = new T.MeshStandardMaterial({color: '#17191d', roughness: .42});
+  const weave = document.createElement('canvas');
+  weave.width = weave.height = 32;
+  const cloth = weave.getContext('2d');
+  cloth.fillStyle = '#202328'; cloth.fillRect(0,0,32,32);
+  for(let y=0;y<8;y++) for(let x=0;x<8;x++){
+    cloth.fillStyle = (x+y)%4 < 2 ? '#383c41' : '#15171b';
+    cloth.fillRect(x*4,y*4,4,4);
+    cloth.fillStyle='#45474a'; cloth.fillRect(x*4,y*4,4,.7);
+  }
+  const fiber = new T.CanvasTexture(weave);
+  fiber.colorSpace=T.SRGBColorSpace;
+  fiber.wrapS=fiber.wrapT=T.RepeatWrapping;
+  fiber.repeat.set(6,34);
+  const carbon = new T.MeshStandardMaterial({map:fiber,roughness:.47,metalness:.20});
   const rubber = new T.MeshStandardMaterial({color: '#202020', roughness: .96});
-  const glove = new T.MeshStandardMaterial({color: '#d6d9db', roughness: .95});
-  const cuff = new T.MeshStandardMaterial({color: '#7f100e', roughness: .93});
+  const glove = new T.MeshStandardMaterial({color: '#333638', roughness: .95});
+  const cuff = new T.MeshStandardMaterial({color: '#16191d', roughness: .93});
 
   function add(geometry, material, parent, x = 0, y = 0, z = 0) {
     const mesh = new T.Mesh(geometry, material);
@@ -53,8 +67,8 @@ export function createCockpit(T, car) {
     [-.32,1.37,.62],[0,1.32,.96],[.32,1.37,.62],
     [.49,1.36,.16],[.56,1.25,-.44],[.52,.91,-.8]
   ];
-  tube(car, halo, .041, red);
-  tube(car, [[0,1.33,.96],[0,1.15,1.12],[0,.70,1.35],[0,.56,1.45]], .033, red);
+  tube(car, halo, .052, carbon);
+  tube(car, [[0,1.33,.96],[0,1.15,1.12],[0,.70,1.35],[0,.56,1.45]], .037, carbon);
 
   for (const side of [-1, 1]) {
     tube(car, [[side*.43,.67,.37],[side*.63,.83,.46],[side*.79,.84,.49]], .021, dark);

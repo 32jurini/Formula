@@ -1,7 +1,7 @@
 const modes = Array.from(home.querySelectorAll('.mode'));
 const modeDescription = home.querySelector('.mode-description');
 const descriptions = {
-  race: ['Quick session', 'Jump into Albert Park for a solo time trial.'],
+  race: ['Quick session', 'Choose from 23 circuits and chase your best lap.'],
   team: ['Owner and team principal', 'Build the 11th team, manage both drivers, and race in the lead seat.'],
   career: ['Career progression', 'Race as yourself or an F1 or F2 driver, earn contracts, and chase titles.']
 };

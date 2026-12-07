@@ -26,3 +26,15 @@ header a, footer a { text-decoration-thickness: 1px; text-underline-offset: .22e
 .telemetry { border-right: 2px solid #ff1801; background: #101114dc; }
 .telemetry span { letter-spacing: .1em; }
 #status { border-bottom: 1px solid #ff1801; }
+#track-map {
+  position: fixed;
+  inset: auto auto 52px 3%;
+  width: clamp(92px, 12vw, 156px);
+  height: auto;
+  filter: drop-shadow(0 2px 5px #111b);
+  pointer-events: none;
+}
+header { background: linear-gradient(#080808c9, #08080804); }
+header strong { font-size: clamp(.75rem, 1.5vw, 1rem); }
+.telemetry { top: 72px; border-right: 2px solid #ff1801; background: #111d; }
+@media (pointer: coarse) { #track-map { bottom: 110px; width: 88px; } }
