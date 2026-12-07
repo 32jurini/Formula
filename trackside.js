@@ -1,4 +1,4 @@
-export function addTrackside(T, scene, samples, normals, setting) {
+export function addTrackside(T, scene, samples, normals, setting, pitWidth = () => 0) {
   const count = samples.length - 1;
   let seed = 7919;
   function random() {
@@ -28,7 +28,7 @@ export function addTrackside(T, scene, samples, normals, setting) {
   for (const side of [-1,1]) {
     const positions = [], uv = [], index = [];
     for (let i=0;i<=count;i++) {
-      const point=samples[i].clone().addScaledVector(normals[i],side*10.16);
+      const point=samples[i].clone().addScaledVector(normals[i],side*10.16+(side===1 ? pitWidth(i) : 0));
       positions.push(point.x,point.y+.87,point.z,point.x,point.y+3.18,point.z);
       uv.push(i*2.42,0,i*2.42,1);
       if (i<count) index.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Time Trial | FORMULA</title>
-  <link rel="stylesheet" href="./drive.css?v=3">
+  <link rel="stylesheet" href="./drive.css?v=4">
 </head>
 <body>
   <main id="view" aria-label="Circuit driving view"></main>
   <header>
     <a id="session-back" href="./#race">‹ Play Now</a>
     <div><strong id="track-name">TIME TRIAL</strong><span id="session-label">Time Trial</span></div>
-    <button id="camera">Camera</button>
+    <div class="race-actions"><button id="wheel-guide-open">Wheel controls</button><button id="camera">Camera</button></div>
   </header>
   <section class="telemetry" aria-label="Telemetry">
     <div><output id="speed">0</output><span>KM/H</span></div>
@@ -19,6 +19,12 @@
     <div><output id="best">—</output><span>BEST</span></div>
   </section>
   <canvas id="track-map" width="160" height="160" aria-label="Track map"></canvas>
+  <aside class="race-systems" aria-label="Car systems">
+    <output id="race-gear">1</output>
+    <output id="race-energy">ERS 100%</output>
+    <output id="race-flags">AUTO</output>
+  </aside>
+  <p id="engineer-message" role="status"></p>
   <p id="status" role="status">Loading circuit…</p>
   <footer>
     <span>W / ↑ Throttle · S / ↓ Brake · A D / ← → Steer · C Camera · R Reset</span>
@@ -31,9 +37,14 @@
     <button data-control="throttle">Throttle</button>
     <button id="reset">Reset</button>
   </div>
+  <dialog id="wheel-guide" aria-labelledby="wheel-guide-title">
+    <div class="wheel-guide-head"><h2 id="wheel-guide-title">Steering wheel</h2><button id="wheel-guide-close">Done</button></div>
+    <p>Use the keys or click labeled wheel controls in cockpit view. Hold Overtake and clutch. Q / E switches to manual shifting. Opening this panel pauses the session.</p>
+    <div id="wheel-list"></div>
+  </dialog>
   <script src="./auth.js?v=1"></script>
   <script src="./tracks/circuits.js?v=2"></script>
   <script src="./progression.js?v=1"></script>
-  <script type="module" src="./drive.js?v=4"></script>
+  <script type="module" src="./drive.js?v=5"></script>
 </body>
 </html>

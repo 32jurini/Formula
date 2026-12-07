@@ -1,3 +1,5 @@
+import {makeSteeringWheel} from './steering-wheel.js?v=1';
+
 export function createCockpit(T, car) {
   const red = new T.MeshPhysicalMaterial({color: '#b90e0a', roughness: .21, clearcoat: 1, clearcoatRoughness: .16});
   const dark = new T.MeshStandardMaterial({color: '#17191d', roughness: .42});
@@ -81,90 +83,5 @@ export function createCockpit(T, car) {
     tube(car, [[side*.25,.58,1.12],[side*.76,.38,1.31]], .016, dark);
   }
 
-  const wheel = new T.Group();
-  wheel.position.set(0,.84,-.03);
-  car.add(wheel);
-  const face = new T.Shape();
-  face.moveTo(-.20,.077);
-  face.quadraticCurveTo(-.15,.112,-.095,.106);
-  face.lineTo(.095,.106);
-  face.quadraticCurveTo(.15,.112,.20,.077);
-  face.lineTo(.164,-.071);
-  face.quadraticCurveTo(.12,-.112,0,-.104);
-  face.quadraticCurveTo(-.12,-.112,-.164,-.071);
-  face.closePath();
-  add(new T.ExtrudeGeometry(face,{depth:.021,bevelEnabled:true,bevelThickness:.006,bevelSize:.005,bevelSegments:2}), dark, wheel,0,0,-.01);
-
-  const screen = document.createElement('canvas');
-  screen.width = 512;
-  screen.height = 240;
-  const ctx = screen.getContext('2d');
-  const texture = new T.CanvasTexture(screen);
-  texture.colorSpace = T.SRGBColorSpace;
-  const display = add(new T.PlaneGeometry(.19,.089), new T.MeshBasicMaterial({map:texture}), wheel,0,.029,-.017);
-  display.rotation.y = Math.PI;
-  const leds = [];
-  for (let i = 0; i < 11; i++) {
-    leds.push(oval(wheel,new T.MeshBasicMaterial({color:'#262d2a'}),-.086+i*.0172,.087,-.021,.005,.004,.003));
-  }
-
-  for (const side of [-1,1]) {
-    tube(wheel, [[side*.155,.086,.006],[side*.202,.067,0],[side*.208,-.006,-.006],
-      [side*.177,-.061,0],[side*.146,-.083,.009]], .024, rubber);
-    for (let i=0;i<4;i++) {
-      const button = oval(wheel,new T.MeshStandardMaterial({color:['#ce231c','#3184b8','#e5bf36','#57a666'][i]}),
-        side*(.122+i%2*.026), .059-Math.floor(i/2)*.034,-.018,.009,.009,.006);
-      button.rotation.z = side * .07;
-    }
-    for (let i=0;i<2;i++) {
-      oval(wheel,dark,side*(.055+i*.065),-.065,-.027,.020,.020,.009);
-      oval(wheel,new T.MeshStandardMaterial({color:i ? '#d1a63e':'#ab2a22'}),
-        side*(.055+i*.065),-.065,-.035,.014,.014,.005);
-    }
-
-    const hand = oval(wheel, glove, side*.205,-.022,-.025,.033,.073,.039);
-    hand.rotation.z = side * .27;
-    for (let finger=0;finger<3;finger++) {
-      const pad = oval(wheel,glove,side*(.181+finger*.007),.030-finger*.020,-.045,
-        .023,.009,.014);
-      pad.rotation.z = side * .33;
-    }
-    oval(wheel,rubber,side*.215,-.044,-.055,.018,.023,.004);
-    oval(wheel,cuff,side*.240,-.092,-.012,.042,.037,.045);
-    tube(wheel, [[side*.242,-.101,-.014],[side*.275,-.161,-.095],
-      [side*.30,-.255,-.20]],.042,cuff);
-  }
-
-  let lastSpeed = -1;
-  function update(speed, steering) {
-    wheel.rotation.z = steering * .68;
-    const kph = Math.round(speed * 3.6);
-    if (kph === lastSpeed) return;
-    lastSpeed = kph;
-    const shifts = [90,129,162,196,228,263,298];
-    const gear = 1 + shifts.filter(at => kph >= at).length;
-    const floor = shifts[gear-2] ?? 0;
-    const ceiling = shifts[gear-1] ?? 338;
-    const rpm = T.MathUtils.clamp((kph-floor)/(ceiling-floor),0,1);
-    ctx.fillStyle='#101b1e';
-    ctx.fillRect(0,0,512,240);
-    ctx.fillStyle='#9cb1b5';
-    ctx.font='24px monospace';
-    ctx.fillText('GEAR',34,42);
-    ctx.fillText('KM/H',311,42);
-    ctx.fillStyle='#f4f7f7';
-    ctx.font='bold 97px monospace';
-    ctx.fillText(String(gear),44,148);
-    ctx.font='bold 76px monospace';
-    ctx.fillText(String(kph).padStart(3,'0'),299,142);
-    ctx.fillStyle='#2c3437';
-    ctx.fillRect(32,177,448,27);
-    ctx.fillStyle='#5fc88f';
-    ctx.fillRect(32,177,448*rpm,27);
-    texture.needsUpdate=true;
-    leds.forEach((led,index)=>led.material.color.set(index / leds.length < rpm
-      ? index < 5 ? '#4cff85' : index < 8 ? '#ffd047' : '#ff3b32'
-      : '#262d2a'));
-  }
-  return {update};
+  return makeSteeringWheel(T, car, {carbon, rubber, glove, cuff});
 }

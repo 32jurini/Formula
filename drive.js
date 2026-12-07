@@ -1,5 +1,7 @@
-import {createCockpit} from './cockpit.js?v=2';
-import {addTrackside} from './trackside.js?v=2';
+import {createCockpit} from './cockpit.js?v=3';
+import {createWheelControls} from './wheel-controls.js?v=1';
+import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=1';
+import {addTrackside} from './trackside.js?v=3';
 
 import {addSky, heightAt, surfaceTexture, trackMap} from './race-visuals.js?v=1';
 
@@ -49,6 +51,7 @@ function run(T, coordinates) {
   samples.forEach((point, i) => { point.y = heightAt(track.id, i / count); });
   const renderMap = trackMap(samples);
   const segmentLength = route.getLength() / count;
+  const zones = createZoneLayout(normals, segmentLength);
 
   const renderer = new T.WebGLRenderer({antialias: true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
@@ -84,9 +87,10 @@ function run(T, coordinates) {
     const indices = [];
     const uv = [];
     for (let i = 0; i <= count; i++) {
-      for (const offset of [inner, outer]) {
+      const edges = [inner, outer].map(edge => typeof edge === 'function' ? edge(i) : edge);
+      for (const [side, offset] of edges.entries()) {
         const point = samples[i].clone().addScaledVector(normals[i], offset);
-        positions.push(point.x, point.y + height - falloff * Number(offset === outer), point.z);
+        positions.push(point.x, point.y + height - falloff * side, point.z);
         uv.push(offset * .8, i * 4.5);
       }
       if (i < count) {
@@ -136,13 +140,18 @@ function run(T, coordinates) {
   strip(6.1, 6.25, .018, '#f0eee7');
   strip(-10, -7.2, -.03, '#666765');
   strip(7.2, 10, -.03, '#666765');
+  const pitRoad = strip(7.2, i => 7.2 + zones.pitWidth(i) * 1.29, -.012, '#949496');
+  pitRoad.material.map = grain;
+  strip(i => 7.2 + Math.max(0,zones.pitWidth(i)*1.29-.13), i => 7.2 + zones.pitWidth(i)*1.29, .014, '#e1e6ed');
+  strip(i => zones.signedDistance(i)>10 && zones.signedDistance(i)<28 ? 12.4 : 14.6, 14.6, .019, '#e6e4da');
+  strip(-5.45, i => zones.drs(i) ? -5.32 : -5.45, .020, '#56be9d');
 
   const barrierGeometry = new T.BoxGeometry(.44, .87, segmentLength + .12);
   const barriers = new T.InstancedMesh(barrierGeometry, new T.MeshStandardMaterial({color: '#90989a', roughness: .61}), count * 2);
   const instance = new T.Object3D();
   for (let i = 0; i < count; i++) {
     for (const [side, offset] of [[0, -10], [1, 10]]) {
-      instance.position.copy(samples[i]).addScaledVector(normals[i], offset);
+      instance.position.copy(samples[i]).addScaledVector(normals[i], offset + (side === 1 ? zones.pitWidth(i) : 0));
       instance.position.y += .43;
       instance.rotation.y = Math.atan2(-normals[i].z, normals[i].x);
       instance.updateMatrix();
@@ -150,7 +159,7 @@ function run(T, coordinates) {
     }
   }
   scene.add(barriers);
-  addTrackside(T, scene, samples, normals, track.setting);
+  addTrackside(T, scene, samples, normals, track.setting, zones.pitWidth);
 
   const curbs = new T.InstancedMesh(new T.BoxGeometry(.84, .07, segmentLength), new T.MeshStandardMaterial({color: '#ffffff'}), count);
   let curbCount = 0;
@@ -193,7 +202,12 @@ function run(T, coordinates) {
     return item;
   }
   part(1.85, .11, .49, 0, .24, 2.28, '#202124');
-  part(1.55, .16, .45, 0, .83, -1.89, '#202124');
+  part(1.55, .11, .38, 0, .83, -1.96, '#202124');
+  const wingHinge = new T.Group();
+  car.add(wingHinge);
+  wingHinge.position.set(0,.94,-2.015);
+  const wingFlap = mesh(new T.BoxGeometry(1.48,.04,.27),'#1e2227',wingHinge);
+  wingFlap.position.z=.1;
   part(1.34, .25, 1.8, 0, .32, -.37, '#28282b');
   const driverView = createCockpit(T, car);
   for (const side of [-1, 1]) {
@@ -221,6 +235,46 @@ function run(T, coordinates) {
   const speedOutput = document.querySelector('#speed');
   const lapOutput = document.querySelector('#lap');
   const bestOutput = document.querySelector('#best');
+  const raceGear = document.querySelector('#race-gear');
+  const raceEnergy = document.querySelector('#race-energy');
+  const raceFlags = document.querySelector('#race-flags');
+  const engineer = document.querySelector('#engineer-message');
+  let hideMessage;
+  function tell(message) {
+    clearTimeout(hideMessage);
+    engineer.textContent = message;
+    if (message) hideMessage = setTimeout(() => { engineer.textContent = ''; }, 6300);
+  }
+  function radio(message, volume) {
+    if (!volume || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    const voice = new SpeechSynthesisUtterance(message);
+    voice.volume = volume / 100;
+    voice.rate = 1.07;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(voice);
+  }
+  const systems = createWheelControls(tell, driverView.animate, radio);
+  const guide = mountWheelHelp(systems);
+  document.querySelector('#wheel-guide-open').addEventListener('click', () => {
+    keys.clear(); touches.clear(); systems.releaseAll();
+  });
+  guide.dialog.addEventListener('close', () => { keys.clear(); touches.clear(); });
+
+  const pointerControls = new Map();
+  renderer.domElement.addEventListener('pointerdown', event => {
+    if (!cockpit || event.button !== 0) return;
+    const id = driverView.pick(event, camera, renderer.domElement);
+    if (!id) return;
+    pointerControls.set(event.pointerId, id);
+    renderer.domElement.setPointerCapture(event.pointerId);
+    systems.press(id);
+  });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    renderer.domElement.addEventListener(event, pointer => {
+      systems.release(pointerControls.get(pointer.pointerId));
+      pointerControls.delete(pointer.pointerId);
+    });
+  }
   function format(seconds) {
     if (seconds === null) return '—';
     const ms = Math.floor(seconds * 1000);
@@ -235,6 +289,7 @@ function run(T, coordinates) {
     lapStart = null;
     sector = 0;
     invalid = false;
+    systems.reset();
     status.textContent = 'Cross the line to start your lap';
   }
   reset();
@@ -247,6 +302,13 @@ function run(T, coordinates) {
   document.querySelector('#camera').addEventListener('click', toggleCamera);
   document.querySelector('#reset').addEventListener('click', reset);
   window.addEventListener('keydown', event => {
+    if (event.defaultPrevented || guide.dialog.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    const wheelControl = guide.bindings.get(event.code);
+    if (wheelControl) {
+      event.preventDefault();
+      if (!event.repeat) systems.press(wheelControl);
+      return;
+    }
     if (event.code in controlMap) {
       event.preventDefault();
       keys.add(event.code);
@@ -255,8 +317,11 @@ function run(T, coordinates) {
     if (event.code === 'KeyC') toggleCamera();
     if (event.code === 'KeyR') reset();
   });
-  window.addEventListener('keyup', event => keys.delete(event.code));
-  window.addEventListener('blur', () => { keys.clear(); touches.clear(); });
+  window.addEventListener('keyup', event => {
+    keys.delete(event.code);
+    systems.release(guide.bindings.get(event.code));
+  });
+  window.addEventListener('blur', () => { keys.clear(); touches.clear(); systems.releaseAll(); });
   for (const button of document.querySelectorAll('[data-control]')) {
     button.addEventListener('pointerdown', event => {
       button.setPointerCapture(event.pointerId);
@@ -280,14 +345,24 @@ function run(T, coordinates) {
 
   function step(dt, input) {
     elapsed += dt;
-    const offTrack = distanceAlongGround(samples[lastIndex]) > 49;
-    const power = Math.max(2.6, 13 - .105 * speed);
-    const drag = .23 + speed * speed * .0011 + (offTrack ? 3.4 : 0);
-    speed = T.MathUtils.clamp(speed + (input.throttle * power - input.brake * 18 - drag) * dt, 0, 98);
+    const origin = samples[lastIndex], normal = normals[lastIndex];
+    const lateral = (position.x-origin.x)*normal.x + (position.z-origin.z)*normal.z;
+    const inPit = lateral > 8.2 && lateral < 7.2 + zones.pitWidth(lastIndex)*1.29;
+    const pitPosition = zones.signedDistance(lastIndex);
+    const dynamics = systems.update(dt, {
+      ...input, speed, lap: lapStart === null ? null : elapsed - lapStart,
+      zone: zones.drs(lastIndex), inPit,
+      inBox: inPit && lateral > 11.9 && pitPosition > 8 && pitPosition < 31
+    });
+    const offTrack = !inPit && distanceAlongGround(origin) > 49;
+    const power = Math.max(2.6, 13 - .105 * speed) * dynamics.power + dynamics.boost;
+    const drag = .23 + speed * speed * (systems.data.drs ? .00074 : .0011) + (offTrack ? 3.4 : 0);
+    const cap = systems.data.limiter ? 80/3.6 : 98;
+    speed = T.MathUtils.clamp(speed + (input.throttle * power - input.brake * 18 * dynamics.brake - drag) * dt, 0, cap);
     steering = T.MathUtils.damp(steering, input.steer, 7, dt);
     const grip = (offTrack ? 5.4 : 14 + .0028 * speed * speed);
     const yawLimit = grip / Math.max(speed, 1);
-    yaw -= T.MathUtils.clamp(steering * speed * .091, -yawLimit, yawLimit) * dt;
+    yaw -= T.MathUtils.clamp(steering * speed * .091 * dynamics.rotation, -yawLimit, yawLimit) * dt;
     position.x += speed * Math.sin(yaw) * dt;
     position.z += speed * Math.cos(yaw) * dt;
 
@@ -299,9 +374,12 @@ function run(T, coordinates) {
       const candidate = distanceAlongGround(samples[i]);
       if (candidate < distance) { distance = candidate; closest = i; }
     }
-    if (distance > 11 * 11) {
+    const newNormal = normals[closest];
+    const newSide = (position.x-samples[closest].x)*newNormal.x + (position.z-samples[closest].z)*newNormal.z;
+    const boundary = 11 + (newSide > 0 ? zones.pitWidth(closest) : 0);
+    if (distance > boundary * boundary) {
       const inward = samples[closest].clone().sub(position).setY(0).normalize();
-      position.addScaledVector(inward, Math.sqrt(distance) - 10.8);
+      position.addScaledVector(inward, Math.sqrt(distance) - (boundary - .2));
       speed *= .65;
     }
     if (lapStart !== null && distance > 8.5 * 8.5 && !invalid) {
@@ -360,7 +438,7 @@ function run(T, coordinates) {
       brake: Math.max(Number(active.has('brake')), gamepad?.buttons[6]?.value ?? 0),
       steer: Number(active.has('right')) - Number(active.has('left')) || (Math.abs(axis) > .08 ? axis : 0)
     };
-    remainder += dt;
+    if (!guide.dialog.open) remainder += dt;
     while (remainder >= 1 / 120) {
       step(1 / 120, input);
       remainder -= 1 / 120;
@@ -375,7 +453,15 @@ function run(T, coordinates) {
     shadow.position.y += .028;
     shadow.quaternion.copy(car.quaternion);
     shadow.rotateX(-Math.PI / 2);
-    driverView.update(speed, steering);
+    const currentLap = lapStart === null ? null : elapsed - lapStart;
+    const data = systems.data;
+    driverView.update(speed, steering, data, currentLap, format);
+    wingHinge.rotation.x = T.MathUtils.damp(wingHinge.rotation.x, data.drs ? -.65 : 0, 10, dt);
+    raceGear.textContent = data.gear || 'N';
+    raceEnergy.textContent = 'ERS ' + Math.round(data.battery) + '%';
+    raceFlags.textContent = [data.drs ? 'DRS OPEN' : data.eligible ? 'DRS READY' : '', data.limiter ? 'PLS' : '',
+      data.boost ? 'OT' : '', data.pit ? 'BOX' : '', data.clutch > .2 ? 'CL' : ''].filter(Boolean).join(' · ') ||
+      (data.manual ? 'MANUAL' : 'AUTO');
     const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
     const offset = cockpit ? -.82 : -6.2;
     camera.position.set(position.x + offset * forwardX, position.y + (cockpit ? 1.125 : 2.8) + offset * Math.sin(pitch), position.z + offset * forwardZ);

@@ -38,3 +38,37 @@ header { background: linear-gradient(#080808c9, #08080804); }
 header strong { font-size: clamp(.75rem, 1.5vw, 1rem); }
 .telemetry { top: 72px; border-right: 2px solid #ff1801; background: #111d; }
 @media (pointer: coarse) { #track-map { bottom: 110px; width: 88px; } }
+
+.race-actions { display: flex; gap: 8px; }
+.race-actions button { padding: 6px 9px; border-color: #727a7e; background: #12181cda; }
+.race-systems {
+  position: fixed; right: 4%; top: 132px;
+  min-width: 136px; display: flex; align-items: center; gap: 8px;
+  padding: 7px 9px; background: #0d1116e8; border-left: 2px solid #8ccbb4;
+  font-variant-numeric: tabular-nums;
+}
+#race-gear { min-width: 22px; color: #f4f7fa; }
+#race-energy, #race-flags { font-size: .72rem; }
+#race-flags { color: #9af9cb; }
+#engineer-message {
+  position: fixed; inset: 74px auto auto 4%; max-width: min(420px,49vw);
+  margin: 0; padding: 9px 13px; border-left: 2px solid #71d5a6;
+  background: #10161ceb; font-size: .82rem; pointer-events: none;
+}
+#engineer-message:empty { display: none; }
+#wheel-guide {
+  color: #fff; background: #141a21; border: 1px solid #63727d;
+  width: min(780px,94vw); max-height: 85vh; padding: 18px;
+}
+#wheel-guide::backdrop { background: #080a0cc9; }
+.wheel-guide-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wheel-guide-head h2 { margin: 0; }
+#wheel-guide p { color: #c8d1d9; font-size: .88rem; }
+#wheel-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr)); gap: 7px; }
+.wheel-help-control {
+  display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 6px;
+  padding: 9px; background: #232a32; border-color: #49545b; text-align: left; touch-action: none;
+}
+.wheel-help-control:hover { border-color: #87d2b3; }
+.wheel-help-control small { grid-column: 1 / -1; color: #c1cbd1; line-height: 1.35; }
+.wheel-help-control kbd { background: #10151b; border: 1px solid #60707c; padding: 1px 5px; }
