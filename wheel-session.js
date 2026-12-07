@@ -52,6 +52,7 @@ export function mountWheelHelp(controller) {
     const button=document.createElement('button');
     button.type='button';
     button.className='wheel-help-control';
+    button.dataset.wheelAction=control.id;
     button.setAttribute('aria-label',control.name+' ('+control.key+')');
     const name=document.createElement('strong');
     name.textContent=control.name;

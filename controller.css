@@ -1,0 +1,13 @@
+#controller-status { color:#a8e1cb; font-weight:700; }
+#gamepad-controls { color:#e8eaed; }
+#controller-status[hidden], #gamepad-controls[hidden], #keyboard-controls[hidden] { display:none; }
+.pad-glyph, #race-pad-legend { display:none; }
+html[data-input="controller"] #race-pad-legend { display:flex; gap:6px 12px; flex-wrap:wrap; }
+html[data-input="controller"] #gamepad-controls:not([hidden]),
+html[data-input="controller"] #controller-status:not([hidden]) { display:inline; }
+#race-pad-legend kbd, .wheel-help-control .pad-glyph {
+  background:#0b1814; border:1px solid #579c83; padding:1px 4px; color:#b1f2da;
+}
+html[data-input="controller"] .wheel-help-control:has(.pad-glyph) kbd:not(.pad-glyph) { display:none; }
+html[data-input="controller"] .pad-glyph { display:inline; }
+html[data-input="controller"] :focus { outline:2px solid #96edca; outline-offset:2px; }

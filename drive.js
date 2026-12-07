@@ -1,9 +1,10 @@
+import {mountRaceController} from './controller.js?v=1';
 import {sampleCircuit, circuitClearance} from './circuit-geometry.js?v=1';
 import {difficulties, makeSetup, tyreState, gridCars} from './race-session.js?v=2';
 import {createRaceScene, shift, clamp, damp} from './babylon-scene.js?v=2';
 import {createCockpit} from './cockpit.js?v=6';
 import {createWheelControls} from './wheel-controls.js?v=2';
-import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=2';
+import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=3';
 import {addTrackside} from './trackside.js?v=6';
 
 import {addSky, heightAt, surfaceTexture, trackMap} from './race-visuals.js?v=2';
@@ -305,6 +306,11 @@ function run(B, coordinates) {
     status.textContent='Pit exit · speed limited';
   });
   reset();
+  document.querySelector('#wheel-return-pits').addEventListener('click',()=>{
+    guide.dialog.close();
+    reset();
+  });
+  const pollController=mountRaceController({systems,guide,pitDialog,endDialog,phase:()=>phase,toggleCamera});
 
   function endSession(title, reason) {
     phase='ended';
@@ -505,12 +511,11 @@ function run(B, coordinates) {
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;
     const active = new Set([...Array.from(keys, key => controlMap[key]), ...touches.values()]);
-    const gamepad = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
-    const axis = gamepad?.axes[0] ?? 0;
+    const pad=pollController(now);
     const input = {
-      throttle: Math.max(Number(active.has('throttle')), gamepad?.buttons[7]?.value ?? 0),
-      brake: Math.max(Number(active.has('brake')), gamepad?.buttons[6]?.value ?? 0),
-      steer: Number(active.has('right')) - Number(active.has('left')) || (Math.abs(axis) > .08 ? axis : 0)
+      throttle: Math.max(Number(active.has('throttle')), pad?.throttle ?? 0),
+      brake: Math.max(Number(active.has('brake')), pad?.brake ?? 0),
+      steer: Number(active.has('right')) - Number(active.has('left')) || (pad?.steer ?? 0)
     };
     if (!guide.dialog.open && (phase==='active'||phase==='release')) remainder += dt;
     while (remainder >= 1 / 120) {

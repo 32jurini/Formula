@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Time Trial | FORMULA</title>
   <link rel="stylesheet" href="./drive.css?v=6">
+  <link rel="stylesheet" href="./controller.css?v=1">
 </head>
 <body>
   <main id="view" aria-label="Circuit driving view"></main>
@@ -30,7 +31,9 @@
   <p id="engineer-message" role="status"></p>
   <p id="status" role="status">Loading circuit…</p>
   <footer>
-    <span>W / ↑ Throttle · S / ↓ Brake · A D / ← → Steer · C Camera · R Reset</span>
+    <span id="keyboard-controls">W / ↑ Throttle · S / ↓ Brake · A D / ← → Steer · C Camera · R Reset</span>
+    <span id="gamepad-controls" hidden></span>
+    <span id="controller-status" hidden></span>
     <a href="https://github.com/bacinger/f1-circuits">Circuit geometry by Tomislav Bacinger</a>
   </footer>
   <div class="touch" aria-label="Driving controls">
@@ -61,13 +64,15 @@
   </dialog>
   <dialog id="wheel-guide" aria-labelledby="wheel-guide-title">
     <div class="wheel-guide-head"><h2 id="wheel-guide-title">Steering wheel</h2><button id="wheel-guide-close">Done</button></div>
-    <p>Use the keys or click labeled wheel controls in cockpit view. Hold Overtake and clutch. Q / E switches to manual shifting. Opening this panel pauses the session.</p>
+    <p>Use the keys or click labeled wheel controls in cockpit view. Hold Overtake and clutch. Q / E switches to manual shifting. Use the D-pad left and right to change setup options. Opening this panel pauses the session.</p>
+    <p id="race-pad-legend"></p>
     <div id="wheel-list"></div>
+    <p><button id="wheel-return-pits" type="button">Restart from pit setup</button></p>
   </dialog>
   <script src="./auth.js?v=1"></script>
   <script src="./tracks/circuits.js?v=2"></script>
   <script src="./progression.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/babylonjs@8.31.1/babylon.js"></script>
-  <script type="module" src="./drive.js?v=10"></script>
+  <script type="module" src="./drive.js?v=11"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css?v=9">
   <link rel="stylesheet" href="menu.css?v=10">
   <link rel="stylesheet" href="intro.css?v=1">
+  <link rel="stylesheet" href="controller.css?v=1">
   <script src="auth.js?v=1" defer></script>
   <script src="tracks/circuits.js?v=2" defer></script>
   <script src="progression.js?v=1" defer></script>
@@ -15,6 +16,7 @@
   <script src="app.js?v=13" defer></script>
   <script src="menu.js?v=12" defer></script>
   <script src="intro.js?v=3" defer></script>
+  <script type="module" src="menu-controller.js?v=1"></script>
 </head>
 <body>
   <div class="shell">
@@ -70,7 +72,9 @@
     <footer>
       <span>FORMULA / DEVELOPMENT BUILD</span>
       <div class="footer-tools"><button data-page="garage">Garage</button><button data-page="settings">Settings</button></div>
-      <span class="keyboard-guide"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Back</span>
+      <span id="controller-status" hidden></span>
+      <span id="gamepad-controls" hidden></span>
+      <span id="keyboard-controls" class="keyboard-guide"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Back</span>
     </footer>
   </div>
   <dialog id="startup" aria-label="FORMULA startup">
