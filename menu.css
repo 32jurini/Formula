@@ -262,3 +262,30 @@ kbd {
 .auth-panel .primary { margin-top: 4px; }
 .auth-panel .primary:disabled { opacity: .55; cursor: wait; }
 .auth-switch { margin-top: 16px; padding: 6px 0; color: #ff624f; text-decoration: underline; }
+
+.footer-tools { display: flex; gap: 12px; }
+.footer-tools button { padding: 4px; color: #ddd; }
+.footer-tools button:hover { color: #fff; text-decoration: underline; }
+.progression-form input, .progression-form select { width: min(100%, 260px); }
+.progression-message:empty { display: none; }
+.progression-message { color: #ffa19a; }
+.progression-stats { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 18px; }
+.progression-stats strong { display: block; font-size: 26px; }
+.progression-stats span { color: #aaa; font-size: 12px; }
+.management-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.management-row small { display: block; margin-top: 3px; color: #aaa; }
+.management-row .back { margin: 0; padding: 8px; border: 1px solid #585858; }
+.management-row .back:disabled { opacity: .5; cursor: default; }
+.panel details { margin-top: 16px; }
+.panel summary { cursor: pointer; }
+@media (max-width: 540px) {
+  .footer-tools { gap: 6px; }
+  .management-row { flex-wrap: wrap; }
+}

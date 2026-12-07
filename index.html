@@ -6,12 +6,14 @@
   <meta name="theme-color" content="#080808">
   <title>FORMULA | Motorsport</title>
   <link rel="stylesheet" href="style.css?v=9">
-  <link rel="stylesheet" href="menu.css?v=9">
+  <link rel="stylesheet" href="menu.css?v=10">
   <link rel="stylesheet" href="intro.css?v=1">
   <script src="auth.js?v=1" defer></script>
   <script src="tracks/circuits.js?v=1" defer></script>
-  <script src="app.js?v=10" defer></script>
-  <script src="menu.js?v=9" defer></script>
+  <script src="progression.js?v=1" defer></script>
+  <script src="progression-menu.js?v=1" defer></script>
+  <script src="app.js?v=11" defer></script>
+  <script src="menu.js?v=10" defer></script>
   <script src="intro.js?v=3" defer></script>
 </head>
 <body>
@@ -20,10 +22,11 @@
       <a class="brand" href="#home" aria-label="Formula home"><i aria-hidden="true"></i>FORMULA</a>
       <nav id="nav" aria-label="Sections" hidden>
         <button data-page="home">Home</button>
-        <button data-page="race">Grand Prix</button>
-        <button data-page="career">Career</button>
+        <button data-page="race">Play Now</button>
+        <button data-page="team">My Team</button>
+        <button data-page="career">Driver Career</button>
         <button data-page="garage">Garage</button>
-        <button data-page="online">Multiplayer</button>
+        <button data-page="settings">Settings</button>
       </nav>
       <div class="player-bar" role="group" aria-label="Player status">
         <button class="hub-link" data-page="hub">
@@ -45,15 +48,13 @@
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span> PADDOCK</p>
         <h1 id="main-title" tabindex="-1">FORMULA<span>.</span></h1>
         <div class="mode-list" role="group" aria-label="Game modes">
-          <button data-page="race" class="mode current"><b>Grand Prix</b><span aria-hidden="true">›</span></button>
+          <button data-page="race" class="mode current"><b>Play Now</b><span aria-hidden="true">›</span></button>
+          <button data-page="team" class="mode"><b>My Team</b><span aria-hidden="true">›</span></button>
           <button data-page="career" class="mode"><b>Driver Career</b><span aria-hidden="true">›</span></button>
-          <button data-page="garage" class="mode"><b>Garage</b><span aria-hidden="true">›</span></button>
-          <button data-page="online" class="mode"><b>Multiplayer</b><span aria-hidden="true">›</span></button>
-          <button data-page="settings" class="mode"><b>Settings</b><span aria-hidden="true">›</span></button>
         </div>
         <div class="mode-description" aria-live="polite">
-          <span class="eyebrow">RACE WEEKEND</span>
-          <p>Choose your circuit, weather and race distance.</p>
+          <span class="eyebrow">QUICK SESSION</span>
+          <p>Jump into Albert Park for a solo time trial.</p>
         </div>
       </section>
     </main>
@@ -68,6 +69,7 @@
     </main>
     <footer>
       <span>FORMULA / DEVELOPMENT BUILD</span>
+      <div class="footer-tools"><button data-page="garage">Garage</button><button data-page="settings">Settings</button></div>
       <span class="keyboard-guide"><kbd>↑</kbd> <kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Back</span>
     </footer>
   </div>

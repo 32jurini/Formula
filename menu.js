@@ -1,11 +1,9 @@
 const modes = Array.from(home.querySelectorAll('.mode'));
 const modeDescription = home.querySelector('.mode-description');
 const descriptions = {
-  race: ['Race weekend', 'Choose your circuit, weather and race distance.'],
-  career: ['Driver profile', 'Set the name you’ll race under.'],
-  garage: ['F-01 prototype', 'Preview the car and choose your livery.'],
-  online: ['Online racing', 'Preview private lobbies and planned race formats.'],
-  settings: ['Preferences', 'Configure your profile, camera, driving assists and audio.']
+  race: ['Quick session', 'Jump into Albert Park for a solo time trial.'],
+  team: ['Owner and team principal', 'Build the 11th team, manage both drivers, and race in the lead seat.'],
+  career: ['Career progression', 'Race as yourself or an F1 or F2 driver, earn contracts, and chase titles.']
 };
 
 function previewMode(button) {

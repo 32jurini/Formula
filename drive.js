@@ -3,6 +3,18 @@ import {addTrackside} from './trackside.js?v=1';
 
 const status = document.querySelector('#status');
 
+const mode = new URLSearchParams(location.search).get('mode');
+const campaign = mode === 'team' || mode === 'career' ? progression.read(mode) : null;
+const campaignRound = campaign && campaign.round < progression.rounds.length
+  ? progression.schedule(mode, campaign) : null;
+if (campaignRound) {
+  document.querySelector('#session-label').textContent =
+    campaignRound.round + ' · Win target ' + campaignRound.target + 's · ' + campaign.driver;
+  const back = document.querySelector('#session-back');
+  back.href = './#' + mode;
+  back.textContent = mode === 'team' ? '‹ My Team' : '‹ Driver Career';
+}
+
 async function load() {
   const [THREE, response] = await Promise.all([
     import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js'),
@@ -163,6 +175,7 @@ function run(T, coordinates) {
   let lastIndex = count - 4, invalid = false, cockpit = true;
   const bestKey = 'formula-albert-park-best';
   let best = null;
+  let roundRecorded = false;
   try { best = Number(localStorage.getItem(bestKey)) || null; } catch {}
   const speedOutput = document.querySelector('#speed');
   const lapOutput = document.querySelector('#lap');
@@ -254,6 +267,17 @@ function run(T, coordinates) {
           try { localStorage.setItem(bestKey, String(best)); } catch {}
         }
         status.textContent = 'Lap complete · ' + format(time);
+        if (campaignRound && !roundRecorded) {
+          try {
+            const result = progression.record(mode, campaign.season, campaign.round, time);
+            roundRecorded = true;
+            status.textContent += result
+              ? ' · Round scored: ' + result.points + ' points'
+              : ' · Round already closed';
+          } catch {
+            status.textContent += ' · Progress could not be saved';
+          }
+        }
       } else {
         status.textContent = '';
       }

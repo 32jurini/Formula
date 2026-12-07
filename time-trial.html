@@ -9,8 +9,8 @@
 <body>
   <main id="view" aria-label="Albert Park driving view"></main>
   <header>
-    <a href="./#race">‹ Grand Prix</a>
-    <div><strong>ALBERT PARK</strong><span>Time Trial</span></div>
+    <a id="session-back" href="./#race">‹ Play Now</a>
+    <div><strong>ALBERT PARK</strong><span id="session-label">Time Trial</span></div>
     <button id="camera">Camera</button>
   </header>
   <section class="telemetry" aria-label="Telemetry">
@@ -30,6 +30,8 @@
     <button data-control="throttle">Throttle</button>
     <button id="reset">Reset</button>
   </div>
-  <script type="module" src="./drive.js?v=2"></script>
+  <script src="./auth.js?v=1"></script>
+  <script src="./progression.js?v=1"></script>
+  <script type="module" src="./drive.js?v=3"></script>
 </body>
 </html>
