@@ -127,12 +127,23 @@ export function gridCars(graphics, samples, normals, length, difficulty, launchA
   }
 
   function contact(position,playerSpeed,yaw) {
-    for(const r of rivals){
-      const dx=r.chassis.position.x-position.x,dz=r.chassis.position.z-position.z;
-      if(Math.abs(r.chassis.position.y-position.y)>1.5 || Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>1.45 ||
-          Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))>3.6) continue;
-      return Math.hypot(playerSpeed*Math.sin(yaw)-r.speed*Math.sin(r.chassis.rotation.y),
-        playerSpeed*Math.cos(yaw)-r.speed*Math.cos(r.chassis.rotation.y));
+    const forwardX=Math.sin(yaw),forwardZ=Math.cos(yaw);
+    const sideX=forwardZ,sideZ=-forwardX;
+    for(const rival of rivals){
+      const dx=rival.chassis.position.x-position.x,dz=rival.chassis.position.z-position.z;
+      const side=dx*sideX+dz*sideZ, ahead=dx*forwardX+dz*forwardZ;
+      if(Math.abs(rival.chassis.position.y-position.y)>1.5 || Math.abs(side)>=1.78 ||
+          Math.abs(ahead)>=4.05) continue;
+
+      // Classify shallow overlaps by the surface the cars actually contacted.
+      const sideHit=1.78-Math.abs(side)<4.05-Math.abs(ahead);
+      const sign=(sideHit?side:ahead)<0?-1:1;
+      const normalX=sign*(sideHit?sideX:forwardX),normalZ=sign*(sideHit?sideZ:forwardZ);
+      const rivalYaw=rival.chassis.rotation.y;
+      const relativeX=playerSpeed*forwardX-rival.speed*Math.sin(rivalYaw);
+      const relativeZ=playerSpeed*forwardZ-rival.speed*Math.cos(rivalYaw);
+      const closing=Math.max(0,relativeX*normalX+relativeZ*normalZ);
+      return {closing,normalX,normalZ,heavy:closing>=(sideHit?10.5:15)};
     }
     return null;
   }

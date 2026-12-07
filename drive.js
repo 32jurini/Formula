@@ -1,9 +1,10 @@
-import {difficulties, makeSetup, tyreState, gridCars} from './race-session.js?v=1';
+import {sampleCircuit, circuitClearance} from './circuit-geometry.js?v=1';
+import {difficulties, makeSetup, tyreState, gridCars} from './race-session.js?v=2';
 import {createRaceScene, shift, clamp, damp} from './babylon-scene.js?v=2';
 import {createCockpit} from './cockpit.js?v=6';
 import {createWheelControls} from './wheel-controls.js?v=2';
 import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=2';
-import {addTrackside} from './trackside.js?v=5';
+import {addTrackside} from './trackside.js?v=6';
 
 import {addSky, heightAt, surfaceTexture, trackMap} from './race-visuals.js?v=2';
 
@@ -44,28 +45,8 @@ async function load() {
 }
 
 function run(B, coordinates) {
-  const [lon, lat] = coordinates[0];
-  const raw = coordinates.map(([x, z]) => new B.Vector3(
-    (x - lon) * 111320 * Math.cos(lat * Math.PI / 180), 0, (lat - z) * 111132
-  ));
-  if (B.Vector3.Distance(raw[0],raw.at(-1))<1) raw.pop();
-  const path = B.Curve3.CreateCatmullRomSpline(raw,8,true).getPoints();
-  const stations=[0];
-  for(let i=1;i<path.length;i++) stations.push(stations[i-1]+B.Vector3.Distance(path[i-1],path[i]));
-  const length=stations.at(-1);
-  const count=Math.ceil(length/5);
-  let segment=1;
-  const samples=Array.from({length:count+1},(_,i)=>{
-    const at=i/count*length;
-    while(segment<stations.length-1 && stations[segment]<at) segment++;
-    const span=stations[segment]-stations[segment-1];
-    return B.Vector3.Lerp(path[segment-1],path[segment],span?(at-stations[segment-1])/span:0);
-  });
-  const normals = samples.map((_, i) => {
-    const direction = samples[(i + 1) % count].subtract(samples[(i + count - 1) % count]).normalize();
-    return new B.Vector3(direction.z, 0, -direction.x);
-  });
-  samples.forEach((point, i) => { point.y = heightAt(track.id, i / count); });
+  const {length,count,samples,normals}=sampleCircuit(B,coordinates,fraction=>heightAt(track.id,fraction));
+  const blocksRoad=circuitClearance(samples);
   const renderMap = trackMap(samples);
   const segmentLength = length / count;
   const zones = createZoneLayout(normals, segmentLength);
@@ -106,12 +87,18 @@ function run(B, coordinates) {
   const vergeTexture = surfaceTexture(graphics, dry ? ['#ab9878','#99876b','#b19d7a'] :
     ['#52663b','#5f7144','#485b33','#626b41']);
   for (const side of [-1, 1]) {
-    const verge=strip(side*10,side*19,-.085,'#fff',.06);
-    verge.material.diffuseTexture=vergeTexture;
-    if (track.id !== 'suzuka') {
-      const slope=strip(side*19,side*64,-.15,'#fff',0,-.21);
-      slope.material.diffuseTexture=vergeTexture;
-    }
+    const bankWidths=samples.slice(0,count).map((sample,i)=>{
+      // Avoid wrapping an elevated embankment over an adjacent hairpin or lower deck.
+      for(let width=12;width<=56;width+=4){
+        const point=shift(sample,normals[i],side*width);
+        if(blocksRoad(point,10,-.4,sample.y+1,i)) return width-4;
+      }
+      return 56;
+    });
+    // A continuous verge uses the narrowest bank in the local window.
+    const outer=i=>side*Math.min(...[-2,-1,0,1,2].map(d=>bankWidths[(i+d+count)%count]));
+    const bank=strip(side*10, i=>side*Math.max(10,Math.abs(outer(i))), -.085, '#fff',0,-.21);
+    bank.material.diffuseTexture=vergeTexture;
   }
 
   const road = strip(-7.2, 7.2, 0, '#949496');
@@ -141,12 +128,13 @@ function run(B, coordinates) {
   for (let i=0;i<count;i++) {
     for (const side of [-1,1]) {
       const pos=shift(samples[i],normals[i],side*10+(side===1 ? zones.pitWidth(i):0));
+      if(blocksRoad(pos,8.3,pos.y-3,pos.y+1,i)) continue;
       pos.y+=.43;
       barrierPoses.push([pos,new B.Vector3(0,Math.atan2(-normals[i].z,normals[i].x),0),B.Vector3.One()]);
     }
   }
   instances(barriers,barrierPoses);
-  addTrackside(graphics,samples,normals,track.setting,zones.pitWidth);
+  addTrackside(graphics,samples,normals,track.setting,zones.pitWidth,blocksRoad);
 
   const curb=box('curb segments',.84,.07,segmentLength,material('curb paint'));
   const curbPoses=[], curbColors=[];
@@ -355,9 +343,11 @@ function run(B, coordinates) {
     contactDelay=Math.max(0,contactDelay-dt);
     if(contactDelay===0) {
       const impact=ai.contact(position,speed,yaw);
-      if(impact!==null) {
-        if(impact>=6.5){endSession('DNF · Collision','Contact with another car ended your race.');return;}
-        speed*=.84;
+      if(impact) {
+        if(impact.heavy){endSession('DNF · Collision','A heavy impact with another car ended your race.');return;}
+        speed=Math.max(0,speed-Math.min(2.3,impact.closing*.19));
+        position.x-=impact.normalX*.16;
+        position.z-=impact.normalZ*.16;
         contactDelay=.30;
       }
     }
@@ -456,16 +446,14 @@ function run(B, coordinates) {
     const newNormal = normals[closest];
     const newSide = (position.x-samples[closest].x)*newNormal.x + (position.z-samples[closest].z)*newNormal.z;
     const boundary = 9.7 + (newSide > 0 ? zones.pitWidth(closest) : 0);
-    if (distance > boundary * boundary) {
+    if (Math.abs(newSide) > boundary) {
       const normalImpact=Math.abs(Math.sin(yaw)*newNormal.x+Math.cos(yaw)*newNormal.z)*speed;
       if(normalImpact>9 || (normalImpact>5.3 && speed>43)){
         endSession(isGrid?'DNF · Barrier impact':'Session ended · Barrier impact',
           'You hit the barrier at '+Math.round(speed*3.6)+' km/h. Return to the pits to start a new session.');
         return;
       }
-      const inward = samples[closest].subtract(position);
-      inward.y=0;
-      position.addInPlace(inward.normalize().scale(Math.sqrt(distance) - (boundary - .2)));
+      position.addInPlace(newNormal.scale(Math.sign(newSide)*(boundary-.2)-newSide));
       speed *= .65;
     }
     if (lapStart !== null && distance > 8.5 * 8.5 && !invalid) {
