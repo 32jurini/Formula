@@ -168,7 +168,7 @@ export function createWheelControls(tell, animate, radio) {
     data.boost = boost;
     if (race.inBox && data.pit && kph < 2) {
       pitHold += dt;
-      if (pitHold >= 2.5) {
+      if (pitHold >= (race.serviceTime ?? 2.5)) {
         data.pit = false; data.battery = 100; data.drinks = 5;
         tell('Pit service complete · release limiter at exit');
       }

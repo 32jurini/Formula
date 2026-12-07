@@ -1,11 +1,12 @@
 export function createRaceScene(B, canvas) {
   const engine = new B.Engine(canvas, true, {stencil:false, preserveDrawingBuffer:false});
-  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.35));
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.6));
   const scene = new B.Scene(engine);
   scene.useRightHandedSystem = true;
   scene.clearColor = new B.Color4(.61,.74,.85,1);
   scene.fogMode = B.Scene.FOGMODE_EXP2;
-  scene.fogDensity = .00094;
+  scene.fogDensity = .00078;
+  scene.imageProcessingConfiguration.contrast = 1.12;
   scene.fogColor = B.Color3.FromHexString('#aabed1');
   const camera = new B.FreeCamera('race-camera',new B.Vector3(),scene);
   camera.fov = 58*Math.PI/180;

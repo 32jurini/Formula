@@ -1,4 +1,4 @@
-const defaults={circuit:circuits[0],laps:'15',difficulty:'Professional',weather:'Dynamic',assists:'Authentic',camera:'Cockpit',audio:'80',driver:'NIKO',livery:'crimson'};
+const defaults={session:'Grid Race',circuit:circuits[0],laps:'15',difficulty:'Professional',weather:'Dynamic',assists:'Authentic',camera:'Cockpit',audio:'80',driver:'NIKO',livery:'crimson'};
 function settingsKey() {
   const account = accounts.current();
   return account ? 'formula-settings:' + account.key : 'formula-settings';
@@ -49,6 +49,12 @@ function accountForm(create) {
   </section>`;
 }
 
+function sessionLink() {
+  const track = trackCatalog.find(item => item.name === settings.circuit);
+  const query = new URLSearchParams({track:track.id, session:settings.session === 'Grid Race' ? 'race' : 'trial', difficulty:settings.difficulty});
+  return './time-trial.html?' + query;
+}
+
 const pages={
 signin: ['PLAYER HUB', 'Sign in', 'Your FORMULA profile is stored in this browser.', () => accountForm(false)],
 create: ['PLAYER HUB', 'Create account', 'Create a FORMULA profile for this browser.', () => accountForm(true)],
@@ -61,12 +67,13 @@ hub: ['PADDOCK', 'Player Hub', 'Manage your driver profile and view your current
     '<div class="field"><span>Level</span><strong>' + playerProgress.level + '</strong></div>' +
     note('Career progression is planned for a future build.'))
 ],
-race: ['01 / COMPETE', 'Play Now', 'Choose a circuit for a solo time trial.', () =>
-  panel('Circuit selection', field('Circuit', 'circuit', circuits) +
-    '<a id="drive-selected" class="primary" href="./time-trial.html?track=' +
-    trackCatalog.find(track => track.name === settings.circuit).id +
-    '">Drive circuit <span aria-hidden="true">›</span></a>') +
-  panel('Time Trial', note('Drive a clean lap to set a personal best for the selected circuit.'))],
+race: ['01 / COMPETE', 'Play Now', 'Choose a circuit, then set up your car in the pit lane.', () =>
+  panel('Session setup', field('Circuit', 'circuit', circuits) +
+    field('Session', 'session', ['Grid Race', 'Time Trial']) +
+    field('AI difficulty', 'difficulty', ['Rookie','Club','Professional','Elite']) +
+    '<a id="drive-selected" class="primary" href="' + esc(sessionLink()) + '">Enter pit lane <span aria-hidden="true">›</span></a>') +
+  panel('Race formats', note('Grid Race: three laps against seven AI opponents. Difficulty changes their braking and pace.') +
+    note('Time Trial: solo laps and a separate personal best at each circuit.'))],
 team: ['02 / MANAGE', 'My Team', 'Run the 11th team as owner and team principal, and take its lead seat.', () => renderProgression('team')],
 career: ['03 / PROGRESS', 'Driver Career', 'Earn contracts and chase championships across multiple seasons.', () => renderProgression('career')],
 garage:['03 / ENGINEERING','The garage','Configure the visual identity of your F-01 prototype.',()=>panel('F-01 prototype','<img class="preview-car" src="car.svg" alt="F-01 concept" style="filter:'+({crimson:'none',blue:'hue-rotate(210deg)',gold:'hue-rotate(45deg)',silver:'grayscale(1)'}[settings.livery])+'">')+panel('Livery concept','<div class="swatches">'+Object.entries({crimson:'#fa394b',blue:'#438cff',gold:'#e5b546',silver:'#aeb6c4'}).map(([k,v])=>'<button class="swatch '+(settings.livery===k?'selected':'')+'" aria-pressed="'+(settings.livery===k)+'" aria-label="'+k+'" data-livery="'+k+'" style="background:'+v+'"></button>').join('')+'</div>'+note('Your livery preference is stored. Mechanical adjustments will be introduced with vehicle physics.'))],
@@ -158,9 +165,7 @@ document.addEventListener('change', event => {
   save();
   updateProfile();
   const drive = document.querySelector('#drive-selected');
-  if (drive && key === 'circuit') {
-    drive.href = './time-trial.html?track=' + trackCatalog.find(track => track.name === settings.circuit).id;
-  }
+  if (drive) drive.href = sessionLink();
   const saveRace = document.querySelector('#saveRace');
   if (saveRace) saveRace.textContent = 'SAVE RACE SETUP ✓';
 });

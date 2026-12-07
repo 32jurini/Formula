@@ -78,3 +78,21 @@ header strong { font-size: clamp(.75rem, 1.5vw, 1rem); }
 @media (max-width: 640px) {
   #status { top: 145px; max-width: 75vw; }
 }
+
+.race-position { position: fixed; top: 128px; left: 4%; padding: 9px 13px; background: #0b1119ed; border-left: 2px solid #ff1801; }
+.race-position strong { display:block; font-size:1.25rem; }
+.race-position span { display:block; font-size:.74rem; font-variant-numeric:tabular-nums; }
+#pit-setup, #race-result {
+  color:#f6f7f8; background:#121820f5; border:1px solid #68717c; border-top:3px solid #ff1801;
+  width:min(440px,92vw); max-height:87vh; padding:20px 22px;
+}
+#pit-setup::backdrop, #race-result::backdrop { background:#080a0d66; }
+#pit-setup { margin-right:4vw; margin-left:auto; }
+#pit-setup h2, #race-result h2 { margin:0 0 10px; }
+#pit-form { display:grid; gap:11px; }
+#pit-form p { margin:0 0 3px; color:#c7cfd7; }
+#pit-form label { font-size:.87rem; font-weight:700; display:grid; gap:5px; }
+#pit-form select { min-width:0; background:#222b35; color:#fff; border:1px solid #55616d; padding:8px; font:inherit; }
+.race-primary { background:#db291e; color:#fff; border:0; font-weight:750; padding:11px 14px; }
+#pit-back, #result-back { font-size:.88rem; }
+#result-back { display:inline-block; margin-left:9px; }

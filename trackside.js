@@ -71,6 +71,23 @@ export function addTrackside(graphics,samples,normals,setting,pitWidth=()=>0) {
     box('roof bracket',.12,2.2,.13,metal,stands,1.3,5.3,z);
   }
 
+  const garages=node('pit building');
+  garages.position.copyFrom(shift(samples[0],normals[0],25));
+  garages.rotation.y=Math.atan2(startDirection.x,startDirection.z);
+  const wallMat=material('pit wall cladding','#555c64',{gloss:.22});
+  const bayDoor=material('garage doors','#171e25',{gloss:.24});
+  const pitRed=material('pit fascia','#c32119',{gloss:.36});
+  const pitGlass=material('pit suite glazing','#496776',{gloss:.68});
+  box('pit garage building',11.6,4.25,90,wallMat,garages,5.7,2.12,10);
+  box('pit lane fascia',.35,.36,90,pitRed,garages,-.15,3.79,10);
+  box('hospitality glazing',.3,1.68,89,pitGlass,garages,-.10,5.20,10);
+  box('pit building roof',12.2,.26,91,wallMat,garages,5.6,6.15,10);
+  for(let i=0;i<10;i++){
+    box('garage bay',.27,2.75,6.7,bayDoor,garages,-.14,1.41,-29+i*8.7);
+    box('pit canopy rib',1.65,.14,.12,metal,garages,-.72,3.66,-33+i*8.7);
+    box('pit suite mullion',.33,1.69,.10,metal,garages,-.25,5.2,-33+i*8.7);
+  }
+
   if(setting==='city'||setting==='desert'){
     const tile=document.createElement('canvas');
     tile.width=96;tile.height=128;

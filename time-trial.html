@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Time Trial | FORMULA</title>
-  <link rel="stylesheet" href="./drive.css?v=5">
+  <link rel="stylesheet" href="./drive.css?v=6">
 </head>
 <body>
   <main id="view" aria-label="Circuit driving view"></main>
@@ -19,6 +19,9 @@
     <div><output id="best">—</output><span>BEST</span></div>
   </section>
   <canvas id="track-map" width="160" height="160" aria-label="Track map"></canvas>
+  <aside id="race-position" class="race-position" hidden>
+    <strong id="race-standing">P—</strong><span id="race-distance">LAP 1 / 3</span>
+  </aside>
   <aside class="race-systems" aria-label="Car systems">
     <output id="race-gear">1</output>
     <output id="race-energy">ERS 100%</output>
@@ -37,6 +40,25 @@
     <button data-control="throttle">Throttle</button>
     <button id="reset">Reset</button>
   </div>
+  <dialog id="pit-setup" aria-labelledby="pit-setup-title">
+    <form id="pit-form">
+      <h2 id="pit-setup-title">Pit lane setup</h2>
+      <p id="setup-description">Choose your tires and car setup before leaving the pit box.</p>
+      <label>Dry tire compound<select name="tyre"><option value="soft">Soft · more grip, faster wear</option><option value="medium" selected>Medium · balanced</option><option value="hard">Hard · lower wear</option></select></label>
+      <label>Mechanic crew<select name="crew"><option value="standard">Standard crew</option><option value="tyre">Tire specialist · warmer launch</option><option value="stop">Quick-stop crew · faster service</option></select></label>
+      <label>Wing setup<select name="wing"><option value="-1">Low drag</option><option value="0" selected>Balanced</option><option value="1">High downforce</option></select></label>
+      <label>Front brake bias<select name="bias"><option value="55">55% · rearward</option><option value="58" selected>58% · balanced</option><option value="62">62% · forward</option></select></label>
+      <label>On-throttle differential<select name="differential"><option value="35">35% · open</option><option value="55" selected>55% · balanced</option><option value="75">75% · locked</option></select></label>
+      <button type="submit" class="race-primary">Release from pits</button>
+      <a id="pit-back" href="./#race">Back to Play Now</a>
+    </form>
+  </dialog>
+  <dialog id="race-result" aria-labelledby="race-result-title">
+    <h2 id="race-result-title">Race result</h2>
+    <p id="race-result-copy"></p>
+    <button type="button" class="race-primary" id="race-retry">Return to pit setup</button>
+    <a id="result-back" href="./#race">Back to Play Now</a>
+  </dialog>
   <dialog id="wheel-guide" aria-labelledby="wheel-guide-title">
     <div class="wheel-guide-head"><h2 id="wheel-guide-title">Steering wheel</h2><button id="wheel-guide-close">Done</button></div>
     <p>Use the keys or click labeled wheel controls in cockpit view. Hold Overtake and clutch. Q / E switches to manual shifting. Opening this panel pauses the session.</p>
@@ -46,6 +68,6 @@
   <script src="./tracks/circuits.js?v=2"></script>
   <script src="./progression.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/babylonjs@8.31.1/babylon.js"></script>
-  <script type="module" src="./drive.js?v=8"></script>
+  <script type="module" src="./drive.js?v=9"></script>
 </body>
 </html>

@@ -1,8 +1,9 @@
-import {createRaceScene, shift, clamp, damp} from './babylon-scene.js?v=1';
+import {difficulties, makeSetup, tyreState, gridCars} from './race-session.js?v=1';
+import {createRaceScene, shift, clamp, damp} from './babylon-scene.js?v=2';
 import {createCockpit} from './cockpit.js?v=6';
-import {createWheelControls} from './wheel-controls.js?v=1';
+import {createWheelControls} from './wheel-controls.js?v=2';
 import {createZoneLayout, mountWheelHelp} from './wheel-session.js?v=2';
-import {addTrackside} from './trackside.js?v=4';
+import {addTrackside} from './trackside.js?v=5';
 
 import {addSky, heightAt, surfaceTexture, trackMap} from './race-visuals.js?v=2';
 
@@ -13,7 +14,12 @@ const mode = params.get('mode');
 const isCampaign = mode === 'team' || mode === 'career';
 const track = (isCampaign ? null : trackCatalog.find(item => item.id === params.get('track'))) ?? trackCatalog[0];
 document.querySelector('#track-name').textContent = track.name;
-document.title = track.name + ' Time Trial | FORMULA';
+const isGrid = !isCampaign && params.get('session') === 'race';
+const difficulty = Object.hasOwn(difficulties,params.get('difficulty')) ? params.get('difficulty') : 'Professional';
+const raceLaps = 3;
+const sessionName = isGrid ? 'Grid Race · ' + difficulty : 'Time Trial';
+document.title = track.name + ' ' + (isGrid?'Grid Race':'Time Trial') + ' | FORMULA';
+document.querySelector('#session-label').textContent=sessionName;
 const campaign = mode === 'team' || mode === 'career' ? progression.read(mode) : null;
 const campaignRound = campaign && campaign.round < progression.rounds.length
   ? progression.schedule(mode, campaign) : null;
@@ -23,6 +29,10 @@ if (campaignRound) {
   const back = document.querySelector('#session-back');
   back.href = './#' + mode;
   back.textContent = mode === 'team' ? '‹ My Team' : '‹ Driver Career';
+  for (const link of document.querySelectorAll('#pit-back,#result-back')) {
+    link.href=back.href;
+    link.textContent=mode === 'team' ? 'Back to My Team' : 'Back to Driver Career';
+  }
 }
 
 async function load() {
@@ -106,11 +116,11 @@ function run(B, coordinates) {
 
   const road = strip(-7.2, 7.2, 0, '#949496');
   const asphalt = document.createElement('canvas');
-  asphalt.width = asphalt.height = 128;
+  asphalt.width = asphalt.height = 256;
   const surface = asphalt.getContext('2d');
-  const grit = surface.createImageData(128, 128);
+  const grit = surface.createImageData(256, 256);
   for (let i=0;i<grit.data.length;i+=4) {
-    const tone=73+Math.random()*42;
+    const tone=67+Math.random()*43+(Math.sin(i/61)*4);
     grit.data.set([tone,tone,tone,255],i);
   }
   surface.putImageData(grit,0,0);
@@ -182,6 +192,30 @@ function run(B, coordinates) {
     }
   }
 
+  const tyreBand=material('compound shoulder color','#eec743');
+  for (const side of [-1,1]) for (const z of [-1.35,1.32]) {
+    const ring=B.MeshBuilder.CreateTorus('compound shoulder stripe',{diameter:.59,thickness:.011,tessellation:32},scene);
+    graphics.place(ring,tyreBand,car,side*1.001,.34,z);
+    ring.rotation.z=Math.PI/2;
+  }
+  const pitForm=document.querySelector('#pit-form');
+  const pitDialog=document.querySelector('#pit-setup');
+  const endDialog=document.querySelector('#race-result');
+  for(const dialog of [pitDialog,endDialog]) dialog.addEventListener('cancel',event=>event.preventDefault());
+  const standing=document.querySelector('#race-standing');
+  const racePosition=document.querySelector('#race-position');
+  const raceDistance=document.querySelector('#race-distance');
+  const pitAt=16;
+  const launchAt=Math.ceil(152/segmentLength)*segmentLength;
+  const ai=isGrid ? gridCars(graphics,samples,normals,length,difficulty,launchAt) : null;
+  const raceTotal=length*raceLaps;
+  let setup=makeSetup(pitForm), tires=tyreState(setup);
+  let phase='setup', exitDistance=pitAt, raceClock=0, progress=0, lastStation=launchAt, contactDelay=0;
+  document.querySelector('#setup-description').textContent=isGrid
+    ? 'Three laps · ' + difficulty + ' AI · 7 opponents. Set up the car before the rolling start.'
+    : 'Set up the car for your out-lap. The first timed lap starts at the timing line.';
+  document.querySelector('#race-retry').addEventListener('click',()=>{endDialog.close();reset();});
+
   const controlMap = {
     KeyW: 'throttle', ArrowUp: 'throttle', KeyS: 'brake', ArrowDown: 'brake',
     KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'
@@ -226,7 +260,7 @@ function run(B, coordinates) {
 
   const pointerControls = new Map();
   canvas.addEventListener('pointerdown', event => {
-    if (!cockpit || event.button !== 0) return;
+    if (phase!=='active' || !cockpit || event.button !== 0) return;
     const id = driverView.pick(event, camera, canvas);
     if (!id) return;
     pointerControls.set(event.pointerId, id);
@@ -245,18 +279,92 @@ function run(B, coordinates) {
     return Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3).padStart(6, '0');
   }
 
-  function reset() {
-    lastIndex = count - 4;
-    position.copyFrom(samples[lastIndex]);
-    yaw = Math.atan2(-normals[lastIndex].z, normals[lastIndex].x);
-    speed = steering = 0;
-    lapStart = null;
-    sector = 0;
-    invalid = false;
-    systems.reset();
-    status.textContent = 'Cross the line to start your lap';
+  function placeAtPits(distance,lateral) {
+    const exact=distance/segmentLength;
+    const i=Math.floor(exact);
+    lastIndex=Math.round(exact);
+    position.copyFrom(B.Vector3.Lerp(samples[i],samples[i+1],exact-i));
+    position.addInPlace(normals[lastIndex].scale(lateral));
+    yaw=Math.atan2(-normals[lastIndex].z,normals[lastIndex].x);
   }
+
+  function reset() {
+    phase='setup';
+    exitDistance=pitAt;
+    placeAtPits(pitAt,13);
+    speed=steering=elapsed=raceClock=progress=contactDelay=0;
+    lapStart=null;
+    sector=0;
+    invalid=false;
+    racePosition.hidden=true;
+    roundRecorded=campaignRound ? progression.read(mode)?.round !== campaign.round : false;
+    keys.clear(); touches.clear(); systems.reset(); ai?.reset();
+    status.textContent='';
+    if(!pitDialog.open) pitDialog.showModal();
+  }
+
+  pitForm.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(phase!=='setup') return;
+    setup=makeSetup(pitForm);
+    tires=tyreState(setup);
+    tyreBand.diffuseColor.copyFrom(B.Color3.FromHexString(setup.tyre.color));
+    systems.data.values.bb=setup.bias;
+    systems.data.values.diff=setup.differential;
+    systems.data.limiter=true;
+    pitDialog.close();
+    phase='release';
+    status.textContent='Pit exit · speed limited';
+  });
   reset();
+
+  function endSession(title, reason) {
+    phase='ended';
+    speed=steering=0;
+    keys.clear(); touches.clear(); systems.releaseAll();
+    status.textContent='';
+    document.querySelector('#race-result-title').textContent=title;
+    document.querySelector('#race-result-copy').textContent=reason;
+    endDialog.showModal();
+  }
+
+  function stepRelease(dt) {
+    speed=damp(speed,80/3.6,1.8,dt);
+    exitDistance=Math.min(launchAt,exitDistance+speed*dt);
+    const taper=clamp((launchAt-exitDistance)/85,0,1);
+    const lateral=13*taper*taper*(3-2*taper);
+    placeAtPits(exitDistance,lateral);
+    if(exitDistance<launchAt) return;
+    phase='active';
+    lastStation=launchAt;
+    systems.data.limiter=false;
+    racePosition.hidden=!isGrid;
+    status.textContent=isGrid ? 'Green flag · race underway' : 'Out-lap · cross the timing line to begin';
+  }
+
+  function updateRace(dt, closest, lateral) {
+    const offset=(position.x-samples[closest].x)*-normals[closest].z+(position.z-samples[closest].z)*normals[closest].x;
+    const station=closest*segmentLength+offset;
+    let delta=station-lastStation;
+    if(delta>length/2) delta-=length;
+    if(delta<-length/2) delta+=length;
+    progress += clamp(delta,-speed*dt*2-.4,speed*dt*2+.4);
+    lastStation=station;
+    raceClock+=dt;
+    ai.update(dt,progress,lateral,speed,raceClock,raceTotal);
+    contactDelay=Math.max(0,contactDelay-dt);
+    if(contactDelay===0) {
+      const impact=ai.contact(position,speed,yaw);
+      if(impact!==null) {
+        if(impact>=6.5){endSession('DNF · Collision','Contact with another car ended your race.');return;}
+        speed*=.84;
+        contactDelay=.30;
+      }
+    }
+    if(progress>=raceTotal){
+      endSession('Race complete · P'+ai.place(progress),'Three laps completed in '+format(raceClock)+' against '+difficulty+' AI.');
+    }
+  }
 
   function toggleCamera() {
     cockpit = !cockpit;
@@ -266,7 +374,7 @@ function run(B, coordinates) {
   document.querySelector('#camera').addEventListener('click', toggleCamera);
   document.querySelector('#reset').addEventListener('click', reset);
   window.addEventListener('keydown', event => {
-    if (event.defaultPrevented || guide.dialog.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.defaultPrevented || phase!=='active' || guide.dialog.open || event.ctrlKey || event.metaKey || event.altKey) return;
     const wheelControl = guide.bindings.get(event.code);
     if (wheelControl) {
       event.preventDefault();
@@ -288,6 +396,7 @@ function run(B, coordinates) {
   window.addEventListener('blur', () => { keys.clear(); touches.clear(); systems.releaseAll(); });
   for (const button of document.querySelectorAll('[data-control]')) {
     button.addEventListener('pointerdown', event => {
+      if(phase!=='active') return;
       button.setPointerCapture(event.pointerId);
       touches.set(event.pointerId, button.dataset.control);
     });
@@ -308,6 +417,8 @@ function run(B, coordinates) {
   }
 
   function step(dt, input) {
+    if(phase==='release'){stepRelease(dt);return;}
+    if(phase!=='active') return;
     elapsed += dt;
     const origin = samples[lastIndex], normal = normals[lastIndex];
     const lateral = (position.x-origin.x)*normal.x + (position.z-origin.z)*normal.z;
@@ -316,15 +427,19 @@ function run(B, coordinates) {
     const dynamics = systems.update(dt, {
       ...input, speed, lap: lapStart === null ? null : elapsed - lapStart,
       zone: zones.drs(lastIndex), inPit,
-      inBox: inPit && lateral > 11.9 && pitPosition > 8 && pitPosition < 31
+      inBox: inPit && lateral > 11.9 && pitPosition > 8 && pitPosition < 31,
+      serviceTime:setup.crew.service
     });
     const offTrack = !inPit && distanceAlongGround(origin) > 49;
     const power = Math.max(2.6, 13 - .105 * speed) * dynamics.power + dynamics.boost;
-    const drag = .23 + speed * speed * (systems.data.drs ? .00074 : .0011) + (offTrack ? 3.4 : 0);
+    const tyreGrip=tires.update(dt,speed,input.brake,steering);
+    const aerodynamicDrag=(systems.data.drs ? .00074 : .0011)*(1+.12*setup.wing);
+    const drag=.23+speed*speed*aerodynamicDrag+(offTrack?3.4:0);
     const cap = systems.data.limiter ? 80/3.6 : 98;
-    speed = clamp(speed + (input.throttle * power - input.brake * 18 * dynamics.brake - drag) * dt, 0, cap);
+    speed = clamp(speed + (input.throttle * power - input.brake * 18 * dynamics.brake * tyreGrip - drag) * dt, 0, cap);
     steering = damp(steering, input.steer, 7, dt);
-    const grip = (offTrack ? 5.4 : 14 + .0028 * speed * speed);
+    const grip=(offTrack?5.4:(14+.0028*speed*speed*(1+.19*setup.wing))*tyreGrip) *
+      (1-.16*input.brake);
     const yawLimit = grip / Math.max(speed, 1);
     yaw -= clamp(steering * speed * .091 * dynamics.rotation, -yawLimit, yawLimit) * dt;
     position.x += speed * Math.sin(yaw) * dt;
@@ -340,8 +455,14 @@ function run(B, coordinates) {
     }
     const newNormal = normals[closest];
     const newSide = (position.x-samples[closest].x)*newNormal.x + (position.z-samples[closest].z)*newNormal.z;
-    const boundary = 11 + (newSide > 0 ? zones.pitWidth(closest) : 0);
+    const boundary = 9.7 + (newSide > 0 ? zones.pitWidth(closest) : 0);
     if (distance > boundary * boundary) {
+      const normalImpact=Math.abs(Math.sin(yaw)*newNormal.x+Math.cos(yaw)*newNormal.z)*speed;
+      if(normalImpact>9 || (normalImpact>5.3 && speed>43)){
+        endSession(isGrid?'DNF · Barrier impact':'Session ended · Barrier impact',
+          'You hit the barrier at '+Math.round(speed*3.6)+' km/h. Return to the pits to start a new session.');
+        return;
+      }
       const inward = samples[closest].subtract(position);
       inward.y=0;
       position.addInPlace(inward.normalize().scale(Math.sqrt(distance) - (boundary - .2)));
@@ -382,6 +503,7 @@ function run(B, coordinates) {
     }
     lastIndex = closest;
     position.y = roadHeight(closest);
+    if(ai) updateRace(dt,closest,newSide);
   }
 
   function resize() {
@@ -402,7 +524,7 @@ function run(B, coordinates) {
       brake: Math.max(Number(active.has('brake')), gamepad?.buttons[6]?.value ?? 0),
       steer: Number(active.has('right')) - Number(active.has('left')) || (Math.abs(axis) > .08 ? axis : 0)
     };
-    if (!guide.dialog.open) remainder += dt;
+    if (!guide.dialog.open && (phase==='active'||phase==='release')) remainder += dt;
     while (remainder >= 1 / 120) {
       step(1 / 120, input);
       remainder -= 1 / 120;
@@ -420,11 +542,16 @@ function run(B, coordinates) {
     const data = systems.data;
     driverView.update(speed, steering, data, currentLap, format);
     wingHinge.rotation.x = damp(wingHinge.rotation.x, data.drs ? -.65 : 0, 10, dt);
-    raceGear.textContent = data.gear || 'N';
+    if(ai && (phase==='active'||phase==='ended')) {
+      ai.render();
+      standing.textContent='P'+ai.place(progress)+' / '+ai.count;
+      raceDistance.textContent='LAP '+clamp(Math.floor(progress/length)+1,1,raceLaps)+' / '+raceLaps;
+    }
+    raceGear.textContent = phase==='setup' ? 'N' : data.gear || 'N';
     raceEnergy.textContent = 'ERS ' + Math.round(data.battery) + '%';
     raceFlags.textContent = [data.drs ? 'DRS OPEN' : data.eligible ? 'DRS READY' : '', data.limiter ? 'PLS' : '',
       data.boost ? 'OT' : '', data.pit ? 'BOX' : '', data.clutch > .2 ? 'CL' : ''].filter(Boolean).join(' · ') ||
-      (data.manual ? 'MANUAL' : 'AUTO');
+      (data.manual ? 'MANUAL' : 'AUTO')+' · '+tires.temperature+'° / '+tires.wear+'% wear';
     const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
     const offset = cockpit ? -.82 : -6.2;
     camera.position.set(position.x + offset * forwardX, position.y + (cockpit ? 1.125 : 2.8) + offset * Math.sin(pitch), position.z + offset * forwardZ);
