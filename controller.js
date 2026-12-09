@@ -89,7 +89,7 @@ export function createController() {
     }
     stickDirection=direction;
     const frame={pressed:pressedMemo(pressed,buttons.length),released:pressedMemo(released,previous.length),
-      vertical,horizontal:pressed(14)?-1:pressed(15)?1:0,
+      actuator:pad.vibrationActuator??null,vertical,horizontal:pressed(14)?-1:pressed(15)?1:0,
       steer:lx || Number(buttons[15]??false)-Number(buttons[14]??false),
       throttle:pad.buttons[7]?.value??0,brake:pad.buttons[6]?.value??0};
     previous=buttons;
@@ -154,7 +154,7 @@ export function mountMenuController() {
   requestAnimationFrame(update);
 }
 
-export function mountRaceController({systems,guide,pitDialog,endDialog,phase,toggleCamera,recenterMotion}) {
+export function mountRaceController({systems,guide,pitDialog,endDialog,phase,toggleCamera,recenterMotion,onActuator}) {
   const pad=createController();
   const panel=document.querySelector('#wheel-list');
   const legend=document.querySelector('#race-pad-legend');
@@ -180,6 +180,7 @@ export function mountRaceController({systems,guide,pitDialog,endDialog,phase,tog
   }
   return now=>{
     const frame=pad.poll(now);
+    onActuator?.(frame?.actuator??null);
     if(!frame) {release();return null;}
     if(guide.dialog.open || pitDialog.open || endDialog.open){
       release();

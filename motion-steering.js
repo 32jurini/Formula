@@ -1,3 +1,5 @@
+import {dualSenseRumbleReport} from './race-haptics.js?v=1';
+
 // DualSense reports are the same extended USB and Bluetooth reports used by Prestiege.
 const filters=[0x0ce6,0x0df2].map(productId=>({vendorId:0x054c,productId}));
 const deg=180/Math.PI;
@@ -60,6 +62,7 @@ export function mountMotionSteering() {
   const tilt=createTiltFilter();
   let device=null,pending=false,calibrated=false,angle=0,lastTime=null,lastReport=0,connectedAt=0;
   let throttle=0,brake=0,transport='',range=52,inverted=false;
+  let sequence=0, rumbleFlight=null, rumbleNext=null, rumbleFailed=false, motorOn=false;
   let emptyMessage='Pair your DualSense over Bluetooth, then hold it upright like a wheel.';
   try {
     const saved=JSON.parse(localStorage.getItem('formula-motion-steering')??'null');
@@ -89,12 +92,46 @@ export function mountMotionSteering() {
     if(pose) angle=pose.angle;
   }
 
+  function canRumble(){
+    return Boolean(device?.opened && transport && !rumbleFailed);
+  }
+
+  function flushRumble(){
+    if(rumbleFlight || !rumbleNext || !canRumble())return;
+    const [strong,weak]=rumbleNext;
+    const owner=device;
+    rumbleNext=null;
+    const {reportId,bytes}=dualSenseRumbleReport(transport,sequence++,strong,weak);
+    motorOn=Boolean(strong||weak);
+    rumbleFlight=Promise.resolve().then(()=>owner.sendReport(reportId,bytes)).catch(()=>{
+      if(owner===device)rumbleFailed=true;
+    }).finally(()=>{
+      rumbleFlight=null;
+      flushRumble();
+    });
+  }
+
+  function rumble(strong,weak){
+    if(!canRumble())return false;
+    if(!strong && !weak && !motorOn && !rumbleNext)return true;
+    rumbleNext=[strong,weak];
+    flushRumble();
+    return true;
+  }
+
   async function disconnect(message) {
     const old=device;
+    const off=old?.opened&&transport&&(motorOn||rumbleNext)
+      ? dualSenseRumbleReport(transport,sequence++,0,0) : null;
     center();
     device=null; lastReport=0; transport=''; throttle=brake=0;
-    emptyMessage=message;
+    motorOn=false;rumbleNext=null;rumbleFailed=false;
     old?.removeEventListener('inputreport',receive);
+    if(off){
+      await rumbleFlight;
+      try{await old.sendReport(off.reportId,off.bytes);}catch{}
+    }
+    emptyMessage=message;
     if(old?.opened) await old.close().catch(()=>{});
     render(performance.now());
   }
@@ -114,7 +151,7 @@ export function mountMotionSteering() {
       const [picked]=await hid.requestDevice({filters});
       if(!picked) {emptyMessage='No DualSense selected. Pair it in Bluetooth settings, then retry.';return;}
       if(!picked.opened) await picked.open();
-      device=picked; connectedAt=performance.now(); center();
+      device=picked; rumbleFailed=false; connectedAt=performance.now(); center();
       device.addEventListener('inputreport',receive);
       // Bluetooth initially sends basic button reports. This enables the sensor stream.
       void picked.receiveFeatureReport(0x05).catch(()=>{});
@@ -172,7 +209,7 @@ export function mountMotionSteering() {
   });
   let lastUI=0;
   return {
-    center,
+    center,rumble,canRumble,
     poll(now){
       if(now-lastUI>90){lastUI=now;return render(now);}
       if(!device || !lastReport || now-lastReport>=320 || document.hidden || !document.hasFocus()) return null;

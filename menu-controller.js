@@ -1,3 +1,3 @@
-import {mountMenuController} from './controller.js?v=2';
+import {mountMenuController} from './controller.js?v=3';
 
 mountMenuController();

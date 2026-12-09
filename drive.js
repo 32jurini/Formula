@@ -1,5 +1,6 @@
-import {mountMotionSteering} from './motion-steering.js?v=1';
-import {mountRaceController} from './controller.js?v=2';
+import {mountRaceHaptics} from './race-haptics.js?v=1';
+import {mountMotionSteering} from './motion-steering.js?v=2';
+import {mountRaceController} from './controller.js?v=3';
 import {sampleCircuit, circuitClearance} from './circuit-geometry.js?v=1';
 import {difficulties, makeSetup, tyreState, gridCars} from './race-session.js?v=2';
 import {createRaceScene, shift, clamp, damp} from './babylon-scene.js?v=2';
@@ -140,11 +141,13 @@ function run(B, coordinates) {
 
   const curb=box('curb segments',.84,.07,segmentLength,material('curb paint'));
   const curbPoses=[], curbColors=[];
+  const curbSide = new Int8Array(count);
   for(let i=0;i<count;i++) {
     const before=normals[(i+count-2)%count], after=normals[(i+2)%count];
     const turn=before.x*after.z-before.z*after.x;
     if(Math.abs(turn)<.052) continue;
-    const pos=shift(samples[i],normals[i],-Math.sign(turn)*6.65);
+    curbSide[i]=-Math.sign(turn);
+    const pos=shift(samples[i],normals[i],curbSide[i]*6.65);
     pos.y+=.028;
     curbPoses.push([pos,new B.Vector3(0,Math.atan2(-normals[i].z,normals[i].x),0),B.Vector3.One()]);
     curbColors.push(i%2?'#ebedea':'#e22614');
@@ -244,7 +247,7 @@ function run(B, coordinates) {
   const systems = createWheelControls(tell, driverView.animate, radio);
   const guide = mountWheelHelp(systems);
   document.querySelector('#wheel-guide-open').addEventListener('click', () => {
-    keys.clear(); touches.clear(); systems.releaseAll();
+    keys.clear(); touches.clear(); systems.releaseAll(); haptics.stop();
   });
   guide.dialog.addEventListener('close', () => { keys.clear(); touches.clear(); });
 
@@ -279,6 +282,8 @@ function run(B, coordinates) {
   }
 
   function reset() {
+    haptics.stop();
+    previousGear=1; previousDRS=false;
     phase='setup';
     exitDistance=pitAt;
     placeAtPits(pitAt,13);
@@ -306,15 +311,18 @@ function run(B, coordinates) {
     phase='release';
     status.textContent='Pit exit · speed limited';
   });
-  reset();
   document.querySelector('#wheel-return-pits').addEventListener('click',()=>{
     guide.dialog.close();
     reset();
   });
   const motion=mountMotionSteering();
+  const haptics=mountRaceHaptics(motion);
+  let padActuator=null,previousGear=1,previousDRS=false;
   const pollController=mountRaceController({
-    systems,guide,pitDialog,endDialog,phase:()=>phase,toggleCamera,recenterMotion:motion.center
+    systems,guide,pitDialog,endDialog,phase:()=>phase,toggleCamera,recenterMotion:motion.center,
+    onActuator:actuator=>{padActuator=actuator;}
   });
+  reset();
 
   function endSession(title, reason) {
     phase='ended';
@@ -354,6 +362,7 @@ function run(B, coordinates) {
     if(contactDelay===0) {
       const impact=ai.contact(position,speed,yaw);
       if(impact) {
+        haptics.queue(impact.heavy?'crash':'tap',impact.heavy?1:clamp(.42+impact.closing/11,.42,1));
         if(impact.heavy){endSession('DNF · Collision','A heavy impact with another car ended your race.');return;}
         speed=Math.max(0,speed-Math.min(2.3,impact.closing*.19));
         position.x-=impact.normalX*.16;
@@ -442,7 +451,8 @@ function run(B, coordinates) {
     const grip=(offTrack?5.4:(14+.0028*speed*speed*(1+.19*setup.wing))*tyreGrip) *
       (1-.16*input.brake);
     const yawLimit = grip / Math.max(speed, 1);
-    yaw -= clamp(steering * speed * .091 * dynamics.rotation, -yawLimit, yawLimit) * dt;
+    const steeringDemand=steering*speed*.091*dynamics.rotation;
+    yaw -= clamp(steeringDemand,-yawLimit,yawLimit)*dt;
     position.x += speed * Math.sin(yaw) * dt;
     position.z += speed * Math.cos(yaw) * dt;
 
@@ -457,13 +467,18 @@ function run(B, coordinates) {
     const newNormal = normals[closest];
     const newSide = (position.x-samples[closest].x)*newNormal.x + (position.z-samples[closest].z)*newNormal.z;
     const boundary = 9.7 + (newSide > 0 ? zones.pitWidth(closest) : 0);
+    const curb=curbSide[closest]===Math.sign(newSide) && Math.abs(Math.abs(newSide)-6.65)<1.03;
+    haptics.onSurface({speed,curb,rough:!inPit&&Math.abs(newSide)>7.5,
+      scrub:(Math.abs(steeringDemand)/yawLimit-.76)*1.2,elapsed});
     if (Math.abs(newSide) > boundary) {
       const normalImpact=Math.abs(Math.sin(yaw)*newNormal.x+Math.cos(yaw)*newNormal.z)*speed;
       if(normalImpact>9 || (normalImpact>5.3 && speed>43)){
+        haptics.queue('crash');
         endSession(isGrid?'DNF · Barrier impact':'Session ended · Barrier impact',
           'You hit the barrier at '+Math.round(speed*3.6)+' km/h. Return to the pits to start a new session.');
         return;
       }
+      if(normalImpact>1.5) haptics.queue('barrier',clamp(normalImpact/7,.24,.8));
       position.addInPlace(newNormal.scale(Math.sign(newSide)*(boundary-.2)-newSide));
       speed *= .65;
     }
@@ -541,6 +556,11 @@ function run(B, coordinates) {
     shadow.rotation.set(-Math.PI/2-pitch,yaw,0);
     const currentLap = lapStart === null ? null : elapsed - lapStart;
     const data = systems.data;
+    const racing=phase==='active'&&!guide.dialog.open;
+    if(racing && previousGear!==data.gear && previousGear>0 && data.gear>0) haptics.queue('shift',clamp(speed/42,.4,1),now);
+    if(racing && previousDRS!==data.drs) haptics.queue('drs',.8,now);
+    previousGear=data.gear; previousDRS=data.drs;
+    haptics.update(now,padActuator,racing);
     const wheelAngle=phase==='release'||phase==='ended'||keySteer ? null : tilt?.angle;
     driverView.update(speed, steering, data, currentLap, format,wheelAngle);
     wingHinge.rotation.x = damp(wingHinge.rotation.x, data.drs ? -.65 : 0, 10, dt);
