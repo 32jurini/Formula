@@ -4,6 +4,8 @@ import {dualSenseRumbleReport,dualSenseTriggerReport} from './race-haptics.js?v=
 const filters=[0x0ce6,0x0df2].map(productId=>({vendorId:0x054c,productId}));
 const deg=180/Math.PI;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+const fullTurn=360;
+const steeringRanges=[36,52,70,fullTurn];
 
 export function readSteeringReport(reportId,data) {
   const offset=reportId===0x01&&data.byteLength===63 ? 0 : reportId===0x31&&data.byteLength===77 ? 1 : -1;
@@ -28,9 +30,9 @@ export function steeringInput(angle, range=52, invert=false) {
 }
 
 export function createTiltFilter() {
-  let center=null, sum=[0,0,0], stableTime=0, angle=0;
+  let center=null, sum=[0,0,0], stableTime=0, angle=0, measured=0, previousGravity=null;
   function recenter(){
-    center=null;sum=[0,0,0];stableTime=0;angle=0;
+    center=null;sum=[0,0,0];stableTime=0;angle=0;measured=0;previousGravity=null;
   }
   function sample({accel,gyro},dt) {
     const strength=Math.hypot(...accel);
@@ -43,13 +45,18 @@ export function createTiltFilter() {
       if(Math.hypot(...gyro)>16){stableTime=0;sum.fill(0);return null;}
       stableTime+=dt;
       accel.forEach((a,i)=>sum[i]+=a*dt);
-      if(stableTime>=.26) center=sum.map(a=>a/stableTime);
+      if(stableTime>=.26){
+        center=sum.map(a=>a/stableTime);
+        previousGravity=center;
+      }
       return center ? {angle:0} : null;
     }
     const g=Math.hypot(...center);
     // Reject brief jolts, then settle back onto gravity without integrating drift.
     if(strength<g*.72||strength>g*1.28) return {angle};
-    const measured=clamp(steeringAngle(center,accel),-95,95);
+    // Accumulate the small signed change between samples across the ±180° seam.
+    measured+=steeringAngle(previousGravity,accel);
+    previousGravity=accel;
     angle+=(measured-angle)*(1-Math.exp(-dt/.049));
     return {angle};
   }
@@ -59,6 +66,7 @@ export function createTiltFilter() {
 export function mountMotionSteering() {
   const hid=navigator.hid;
   const widgets=[...document.querySelectorAll('.motion-steering')];
+  const rangeControls=widgets.flatMap(widget=>[...widget.querySelectorAll('[data-motion-range]')]);
   const tilt=createTiltFilter();
   let device=null,pending=false,calibrated=false,angle=0,lastTime=null,lastReport=0,connectedAt=0;
   let throttle=0,brake=0,transport='',range=52,inverted=false;
@@ -68,7 +76,7 @@ export function mountMotionSteering() {
   let emptyMessage='Pair your DualSense over Bluetooth, then hold it upright like a wheel.';
   try {
     const saved=JSON.parse(localStorage.getItem('formula-motion-steering')??'null');
-    if([36,52,70].includes(saved?.range)) range=saved.range;
+    if(steeringRanges.includes(saved?.range)) range=saved.range;
     inverted=saved?.inverted===true;
   } catch {}
   function preferences() {
@@ -216,17 +224,19 @@ export function mountMotionSteering() {
     }
   }
 
+  const wheelDegrees=()=>clamp(angle,-fullTurn,fullTurn)*(inverted?-1:1);
   function currentMotion() {
     return {steer:calibrated?steeringInput(angle,range,inverted):null,
-      angle:calibrated?clamp(angle,-80,80)*(inverted?-1:1)/deg:null,throttle,brake};
+      angle:calibrated?wheelDegrees()/deg:null,throttle,brake};
   }
 
   function render(now) {
     const recent=Boolean(device&&lastReport&&now-lastReport<320);
     const stale=device&&now-(lastReport||connectedAt)>1500;
     const value=recent&&calibrated?steeringInput(angle,range,inverted):0;
+    const degrees=wheelDegrees();
     const message=!device?emptyMessage:stale?'No motion data. Reconnect your DualSense or use the left stick.':
-      calibrated&&recent?transport+' · '+(Math.abs(angle)<2.5?'Centered':Math.round(Math.abs(angle))+'° '+(value<0?'left':'right')):
+      calibrated&&recent?transport+' · '+(Math.abs(degrees)<2.5?'Centered':Math.round(Math.abs(degrees))+'° '+(degrees<0?'left':'right')):
       'Hold the controller upright and still to center the wheel.';
     for(const widget of widgets){
       const button=widget.querySelector('[data-motion-connect]');
@@ -244,15 +254,19 @@ export function mountMotionSteering() {
       ? currentMotion() : null;
   }
 
+  for(const select of rangeControls){
+    select.value=String(range);
+    select.addEventListener('change',()=>{
+      range=Number(select.value);
+      for(const control of rangeControls)control.value=select.value;
+      preferences();
+    });
+  }
+
   for(const widget of widgets){
     widget.querySelector('[data-motion-connect]').addEventListener('click',connect);
     widget.querySelector('[data-motion-center]').addEventListener('click',center);
-    const sensitivity=widget.querySelector('[data-motion-range]');
     const invert=widget.querySelector('[data-motion-invert]');
-    if(sensitivity){
-      sensitivity.value=String(range);
-      sensitivity.addEventListener('change',()=>{range=Number(sensitivity.value);preferences();});
-    }
     if(invert){
       invert.checked=inverted;
       invert.addEventListener('change',()=>{inverted=invert.checked;preferences();});

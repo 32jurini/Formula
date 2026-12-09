@@ -58,6 +58,9 @@
         <div class="motion-actions"><button type="button" data-motion-connect aria-pressed="false">Enable motion steering</button><button type="button" data-motion-center disabled>Recenter</button></div>
         <meter min="-100" max="100" optimum="0" value="0" aria-label="Motion steering preview"></meter>
         <p data-motion-status>Pair your DualSense over Bluetooth, then hold it upright like a wheel.</p>
+        <div class="motion-settings">
+          <label>Steering range <select data-motion-range><option value="36">High · 36°</option><option value="52" selected>Standard · 52°</option><option value="70">Low · 70°</option><option value="360">Full turn · 360°</option></select></label>
+        </div>
         <div id="haptics-controls">
           <label>Controller vibration <select data-haptic-intensity>
             <option value="0">Off</option><option value="0.35">Light</option>
@@ -95,7 +98,7 @@
       <meter min="-100" max="100" optimum="0" value="0" aria-label="Motion steering preview"></meter>
       <p data-motion-status>Pair your DualSense over Bluetooth, then hold it upright like a wheel.</p>
       <div class="motion-settings">
-        <label>Steering sensitivity <select data-motion-range><option value="36">High · 36°</option><option value="52">Standard · 52°</option><option value="70">Low · 70°</option></select></label>
+        <label>Steering range <select data-motion-range><option value="36">High · 36°</option><option value="52" selected>Standard · 52°</option><option value="70">Low · 70°</option><option value="360">Full turn · 360°</option></select></label>
         <label><input type="checkbox" data-motion-invert> Invert steering</label>
       </div>
       <small>While driving, press V or the Create button to recenter.</small>
@@ -108,6 +111,6 @@
   <script src="./tracks/circuits.js?v=2"></script>
   <script src="./progression.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/babylonjs@8.31.1/babylon.js"></script>
-  <script type="module" src="./drive.js?v=17"></script>
+  <script type="module" src="./drive.js?v=18"></script>
 </body>
 </html>
