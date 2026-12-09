@@ -1,4 +1,4 @@
-import {dualSenseRumbleReport} from './race-haptics.js?v=1';
+import {dualSenseRumbleReport} from './race-haptics.js?v=2';
 
 // DualSense reports are the same extended USB and Bluetooth reports used by Prestiege.
 const filters=[0x0ce6,0x0df2].map(productId=>({vendorId:0x054c,productId}));
@@ -98,23 +98,27 @@ export function mountMotionSteering() {
 
   function flushRumble(){
     if(rumbleFlight || !rumbleNext || !canRumble())return;
-    const [strong,weak]=rumbleNext;
+    const [strong,weak,onResult]=rumbleNext;
     const owner=device;
     rumbleNext=null;
     const {reportId,bytes}=dualSenseRumbleReport(transport,sequence++,strong,weak);
     motorOn=Boolean(strong||weak);
-    rumbleFlight=Promise.resolve().then(()=>owner.sendReport(reportId,bytes)).catch(()=>{
+    const connection=transport;
+    rumbleFlight=Promise.resolve().then(()=>owner.sendReport(reportId,bytes)).then(()=>{
+      onResult?.(false,connection);
+    }).catch(()=>{
       if(owner===device)rumbleFailed=true;
+      onResult?.(true,connection);
     }).finally(()=>{
       rumbleFlight=null;
       flushRumble();
     });
   }
 
-  function rumble(strong,weak){
+  function rumble(strong,weak,onResult){
     if(!canRumble())return false;
     if(!strong && !weak && !motorOn && !rumbleNext)return true;
-    rumbleNext=[strong,weak];
+    rumbleNext=[strong,weak,onResult??((strong||weak)?rumbleNext?.[2]:null)];
     flushRumble();
     return true;
   }

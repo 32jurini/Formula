@@ -6,7 +6,7 @@ const patterns={
   tap:[.36,.49,130,2],
   barrier:[.62,.52,185,3],
   crash:[.94,.82,350,4],
-  test:[.52,.85,260,5]
+  test:[1,.96,720,5]
 };
 
 export function dualSenseRumbleReport(transport,sequence,strong,weak) {
@@ -68,7 +68,7 @@ export function mountRaceHaptics(motion) {
   function queue(name, scale=1, now=performance.now()){
     const pattern=patterns[name];
     if(!intensity || !pattern || pulse && pulse.end>now && pulse.rank>pattern[3])return;
-    pulse={strong:pattern[0]*scale,weak:pattern[1]*scale,end:now+pattern[2],rank:pattern[3]};
+    pulse={name,strong:pattern[0]*scale,weak:pattern[1]*scale,end:now+pattern[2],rank:pattern[3],reported:false};
     lastSend=0;
   }
 
@@ -100,15 +100,45 @@ export function mountRaceHaptics(motion) {
     }
     if(now-lastSend<55)return;
     lastSend=now;
-    if(actuator?.playEffect && nativeFailed!==actuator){
+    const testing=pulse?.name==='test' ? pulse : null;
+    if(motion.canRumble()){
+      if(lastActuator){
+        Promise.resolve(lastActuator.reset?.()).catch(()=>{});
+        lastActuator=null;
+      }
+      const tell=testing&&!testing.reported ? (error,transport)=>{
+        if(pulse!==testing)return;
+        if(error){
+          testing.reported=false;
+          message.textContent='Direct vibration was rejected. Trying browser vibration if available.';
+        }else{
+          message.textContent=transport+' vibration command accepted. A physical response depends on the controller.';
+        }
+      } : null;
+      if(tell)testing.reported=true;
+      // Use the same direct connection as motion steering. A browser actuator can
+      // accept commands on some setups without driving the DualSense motors.
+      hidActive=motion.rumble(strong,weak,tell);
+    }else if(actuator?.playEffect && nativeFailed!==actuator){
       if(hidActive){motion.rumble(0,0);hidActive=false;}
       const output=actuator;
       lastActuator=output;
+      const report=testing&&!testing.reported;
+      if(report)testing.reported=true;
       Promise.resolve().then(()=>output.playEffect('dual-rumble',{
-        startDelay:0,duration:90,strongMagnitude:strong,weakMagnitude:weak
-      })).catch(()=>{nativeFailed=output;});
-    }else{
-      hidActive=motion.rumble(strong,weak);
+        startDelay:0,duration:report?650:90,strongMagnitude:strong,weakMagnitude:weak
+      })).then(result=>{
+        if(report && result==='complete'){
+          message.textContent='Browser vibration command completed. Enable motion steering to test the direct Bluetooth connection.';
+        }
+      }).catch(()=>{
+        nativeFailed=output;
+        if(report)message.textContent='Browser vibration failed. Enable DualSense motion steering to use its direct connection.';
+      });
+      // Give the browser test time to finish instead of replacing its pulse every frame.
+      if(report)lastSend=testing.end;
+    }else if(testing){
+      message.textContent='No vibration output available. Enable DualSense motion steering and wait for Bluetooth or USB to appear.';
     }
     sentStrong=strong;sentWeak=weak;
   }
@@ -116,11 +146,11 @@ export function mountRaceHaptics(motion) {
   test.addEventListener('click',()=>{
     if(!intensity){message.textContent='Choose an intensity first.';return;}
     if(!actuator?.playEffect && !motion.canRumble()){
-      message.textContent='Connect a vibration-capable controller or enable DualSense motion steering.';
+      message.textContent='Enable DualSense motion steering and wait for Bluetooth or USB to appear, then try again.';
       return;
     }
-    message.textContent='Test pulse sent. Controller and browser support can vary.';
-    queue('test');
+    message.textContent='Sending a vibration test…';
+    queue('test',1/intensity);
     update(performance.now(),actuator,false);
   });
   window.addEventListener('blur',stop);
