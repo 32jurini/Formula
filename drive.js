@@ -1,5 +1,5 @@
-import {mountRaceHaptics} from './race-haptics.js?v=3';
-import {mountMotionSteering} from './motion-steering.js?v=4';
+import {mountRaceHaptics} from './race-haptics.js?v=4';
+import {mountMotionSteering} from './motion-steering.js?v=5';
 import {mountRaceController} from './controller.js?v=3';
 import {sampleCircuit, circuitClearance} from './circuit-geometry.js?v=1';
 import {difficulties, makeSetup, tyreState, gridCars} from './race-session.js?v=2';

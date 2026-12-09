@@ -13,7 +13,8 @@ export function dualSenseRumbleReport(transport,sequence,strong,weak,mode='enhan
   const bluetooth=transport==='Bluetooth';
   const reportId=bluetooth?0x31:0x02;
   const enhanced=mode==='enhanced';
-  const bytes=new Uint8Array(bluetooth?77:62);
+  // WebHID takes the report ID separately. SDL sends a 48-byte USB report.
+  const bytes=new Uint8Array(bluetooth?77:enhanced?47:62);
   const offset=bluetooth?(enhanced?1:2):0;
   if(bluetooth){
     if(enhanced) bytes[0]=0x02;
@@ -56,6 +57,7 @@ export function mountRaceHaptics(motion) {
 
   let actuator=null,nativeFailed=null,hidActive=false,lastSend=0,lastActuator=null;
   let pulse=null,surface={strong:0,weak:0}, sentStrong=0,sentWeak=0;
+  let testAttempt=0;
   function stop(){
     pulse=null;
     surface={strong:0,weak:0};
@@ -75,6 +77,7 @@ export function mountRaceHaptics(motion) {
   });
 
   modeSelector.addEventListener('change',()=>{
+    testAttempt++;
     stop();
     mode=modeSelector.value;
     nativeFailed=null;
@@ -129,7 +132,7 @@ export function mountRaceHaptics(motion) {
           testing.reported=false;
           message.textContent='Direct vibration was rejected. Trying browser vibration if available.';
         }else{
-          message.textContent=transport+' '+mode+' pulse sent. If it felt silent, select a different vibration mode and test again.';
+          message.textContent=transport+' '+mode+' pulse sent. The browser cannot tell whether the controller vibrated.';
         }
       } : null;
       if(tell)testing.reported=true;
@@ -141,16 +144,18 @@ export function mountRaceHaptics(motion) {
       const output=actuator;
       lastActuator=output;
       const report=testing&&!testing.reported;
+      const attempt=testAttempt;
       if(report)testing.reported=true;
       Promise.resolve().then(()=>output.playEffect('dual-rumble',{
         startDelay:0,duration:report?650:90,strongMagnitude:strong,weakMagnitude:weak
       })).then(result=>{
-        if(report && result==='complete'){
-          message.textContent='Browser pulse completed. If it felt silent, select Enhanced DualSense and test again.';
-        }
+        if(!report || attempt!==testAttempt)return;
+        message.textContent=result==='complete'
+          ? 'Browser pulse completed. The browser cannot tell whether the controller vibrated.'
+          : 'The browser did not complete the vibration test ('+result+').';
       }).catch(()=>{
         nativeFailed=output;
-        if(report)message.textContent='Browser vibration failed. Enable DualSense motion steering to use its direct connection.';
+        if(report && attempt===testAttempt)message.textContent='Browser vibration failed. Enable DualSense motion steering to use its direct connection.';
       });
       // Give the browser test time to finish instead of replacing its pulse every frame.
       if(report)lastSend=testing.end;
@@ -168,6 +173,7 @@ export function mountRaceHaptics(motion) {
       return;
     }
     message.textContent='Sending a vibration test…';
+    testAttempt++;
     queue('test',1/intensity);
     update(performance.now(),actuator,false);
   });

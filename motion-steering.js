@@ -1,4 +1,4 @@
-import {dualSenseRumbleReport} from './race-haptics.js?v=3';
+import {dualSenseRumbleReport} from './race-haptics.js?v=4';
 
 // DualSense reports are the same extended USB and Bluetooth reports used by Prestiege.
 const filters=[0x0ce6,0x0df2].map(productId=>({vendorId:0x054c,productId}));
