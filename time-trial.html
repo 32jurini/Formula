@@ -53,12 +53,20 @@
       <label>Front brake bias<select name="bias"><option value="55">55% · rearward</option><option value="58" selected>58% · balanced</option><option value="62">62% · forward</option></select></label>
       <label>On-throttle differential<select name="differential"><option value="35">35% · open</option><option value="55" selected>55% · balanced</option><option value="75">75% · locked</option></select></label>
       <details class="motion-steering">
-      <summary>DualSense motion steering</summary>
-      <p class="motion-description">Pair over Bluetooth. Use your trackpad or mouse to enable motion, then hold the controller upright with the buttons facing you. Turn it like a wheel and drive with R2 and L2.</p>
-      <div class="motion-actions"><button type="button" data-motion-connect aria-pressed="false">Enable motion steering</button><button type="button" data-motion-center disabled>Recenter</button></div>
-      <meter min="-100" max="100" optimum="0" value="0" aria-label="Motion steering preview"></meter>
-      <p data-motion-status>Pair your DualSense over Bluetooth, then hold it upright like a wheel.</p>
-    </details>
+        <summary>DualSense motion steering</summary>
+        <p class="motion-description">Pair over Bluetooth. Use your trackpad or mouse to enable motion, then hold the controller upright with the buttons facing you. Turn it like a wheel and drive with R2 and L2.</p>
+        <div class="motion-actions"><button type="button" data-motion-connect aria-pressed="false">Enable motion steering</button><button type="button" data-motion-center disabled>Recenter</button></div>
+        <meter min="-100" max="100" optimum="0" value="0" aria-label="Motion steering preview"></meter>
+        <p data-motion-status>Pair your DualSense over Bluetooth, then hold it upright like a wheel.</p>
+        <div id="haptics-controls">
+          <label>Controller vibration <select>
+            <option value="0">Off</option><option value="0.35">Light</option>
+            <option value="0.65" selected>Standard</option><option value="1">Strong</option>
+          </select></label>
+          <button type="button">Test vibration</button>
+          <small role="status"></small>
+        </div>
+      </details>
       <button type="submit" class="race-primary">Release from pits</button>
       <a id="pit-back" href="./#race">Back to Play Now</a>
     </form>
@@ -84,14 +92,6 @@
       </div>
       <small>While driving, press V or the Create button to recenter.</small>
     </details>
-    <div id="haptics-controls">
-      <label>Controller vibration <select>
-        <option value="0">Off</option><option value="0.35">Light</option>
-        <option value="0.65" selected>Standard</option><option value="1">Strong</option>
-      </select></label>
-      <button type="button">Test vibration</button>
-      <small role="status"></small>
-    </div>
     <p id="race-pad-legend"></p>
     <div id="wheel-list"></div>
     <p><button id="wheel-return-pits" type="button">Restart from pit setup</button></p>
