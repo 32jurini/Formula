@@ -1,4 +1,4 @@
-import {dualSenseRumbleReport} from './race-haptics.js?v=4';
+import {dualSenseRumbleReport,dualSenseTriggerReport} from './race-haptics.js?v=5';
 
 // DualSense reports are the same extended USB and Bluetooth reports used by Prestiege.
 const filters=[0x0ce6,0x0df2].map(productId=>({vendorId:0x054c,productId}));
@@ -62,7 +62,8 @@ export function mountMotionSteering() {
   const tilt=createTiltFilter();
   let device=null,pending=false,calibrated=false,angle=0,lastTime=null,lastReport=0,connectedAt=0;
   let throttle=0,brake=0,transport='',range=52,inverted=false;
-  let sequence=0, rumbleFlight=null, rumbleNext=null, motorOn=false, motorMode='enhanced';
+  let sequence=0, outputFlight=null, rumbleNext=null, motorOn=false, motorMode='enhanced';
+  let triggerNext=null, triggersOn=false, triggerFailed=false;
   const failedModes=new Set();
   let emptyMessage='Pair your DualSense over Bluetooth, then hold it upright like a wheel.';
   try {
@@ -97,8 +98,29 @@ export function mountMotionSteering() {
     return Boolean(device?.opened && transport && !failedModes.has(mode));
   }
 
-  function flushRumble(){
-    if(rumbleFlight || !rumbleNext || !canRumble(rumbleNext[3]))return;
+  function flushOutput(){
+    if(outputFlight)return;
+    if(triggerNext){
+      const {enabled,onResult}=triggerNext;
+      const owner=device, connection=transport;
+      triggerNext=null;
+      const {reportId,bytes}=dualSenseTriggerReport(connection,sequence++,enabled);
+      triggersOn=enabled;
+      outputFlight=Promise.resolve().then(()=>owner.sendReport(reportId,bytes)).then(()=>{
+        onResult?.(false,connection);
+      },()=>{
+        if(owner===device){
+          triggerFailed=true;
+          if(enabled)triggerNext={enabled:false};
+        }
+        onResult?.(true,connection);
+      }).finally(()=>{
+        outputFlight=null;
+        flushOutput();
+      });
+      return;
+    }
+    if(!rumbleNext || !canRumble(rumbleNext[3]))return;
     const [strong,weak,onResult,mode]=rumbleNext;
     const owner=device;
     rumbleNext=null;
@@ -108,7 +130,7 @@ export function mountMotionSteering() {
     motorMode=mode;
     motorOn=Boolean(strong||weak);
     const connection=transport;
-    rumbleFlight=Promise.resolve().then(async()=>{
+    outputFlight=Promise.resolve().then(async()=>{
       if(begin) await owner.sendReport(begin.reportId,begin.bytes);
       await owner.sendReport(reportId,bytes);
     }).then(()=>{
@@ -117,8 +139,8 @@ export function mountMotionSteering() {
       if(owner===device)failedModes.add(mode);
       onResult?.(true,connection);
     }).finally(()=>{
-      rumbleFlight=null;
-      flushRumble();
+      outputFlight=null;
+      flushOutput();
     });
   }
 
@@ -126,7 +148,15 @@ export function mountMotionSteering() {
     if(!canRumble(mode))return false;
     if(!strong && !weak && !motorOn && !rumbleNext)return true;
     rumbleNext=[strong,weak,onResult??((strong||weak)?rumbleNext?.[2]:null),mode];
-    flushRumble();
+    flushOutput();
+    return true;
+  }
+
+  function setTriggers(enabled,onResult){
+    if(!device?.opened || !transport || (enabled && triggerFailed))return false;
+    if(!onResult && enabled===(triggerNext?.enabled??triggersOn))return true;
+    triggerNext={enabled,onResult};
+    flushOutput();
     return true;
   }
 
@@ -134,13 +164,18 @@ export function mountMotionSteering() {
     const old=device;
     const off=old?.opened&&transport&&(motorOn||rumbleNext)
       ? dualSenseRumbleReport(transport,sequence++,0,0,motorMode) : null;
+    const release=old?.opened&&transport&&triggersOn
+      ? dualSenseTriggerReport(transport,sequence++,false) : null;
     center();
     device=null; lastReport=0; transport=''; throttle=brake=0;
     motorOn=false;rumbleNext=null;failedModes.clear();
+    triggerNext=null;triggersOn=false;triggerFailed=false;
     old?.removeEventListener('inputreport',receive);
-    if(off){
-      await rumbleFlight;
-      try{await old.sendReport(off.reportId,off.bytes);}catch{}
+    await outputFlight;
+    for(const packet of [off,release]){
+      if(packet){
+        try{await old.sendReport(packet.reportId,packet.bytes);}catch{}
+      }
     }
     emptyMessage=message;
     if(old?.opened) await old.close().catch(()=>{});
@@ -149,7 +184,13 @@ export function mountMotionSteering() {
 
   async function connect() {
     if(pending) return;
-    if(device){await disconnect('Motion steering off. The left stick still works.');return;}
+    if(device){
+      pending=true;
+      render(performance.now());
+      try{await disconnect('Motion steering off. The left stick still works.');}
+      finally{pending=false;render(performance.now());}
+      return;
+    }
     if(!hid){
       emptyMessage='Use desktop Chrome or Edge for DualSense motion. The left stick still works.';
       render(performance.now());
@@ -222,7 +263,7 @@ export function mountMotionSteering() {
   });
   let lastUI=0;
   return {
-    center,rumble,canRumble,
+    center,rumble,canRumble,setTriggers,
     poll(now){
       if(now-lastUI>90){lastUI=now;return render(now);}
       if(!device || !lastReport || now-lastReport>=320 || document.hidden || !document.hasFocus()) return null;

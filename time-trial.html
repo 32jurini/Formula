@@ -61,15 +61,18 @@
         <div id="haptics-controls">
           <label>Controller vibration <select data-haptic-intensity>
             <option value="0">Off</option><option value="0.35">Light</option>
-            <option value="0.65" selected>Standard</option><option value="1">Strong</option>
+            <option value="0.65" selected>Standard</option><option value="1">Strong</option><option value="1.45">Max</option>
           </select></label>
           <label>Vibration mode <select data-haptic-mode>
             <option value="enhanced" selected>Enhanced DualSense</option>
             <option value="classic">Classic DualSense</option>
             <option value="browser">Browser vibration</option>
           </select></label>
-          <button type="button">Test vibration</button>
-          <small role="status">Pair through Enable motion steering for direct DualSense vibration.</small>
+          <button type="button" data-haptic-test>Test vibration</button>
+          <small role="status" data-haptic-status>Pair through Enable motion steering for direct DualSense vibration.</small>
+          <label><input type="checkbox" data-trigger-enabled> Adaptive triggers</label>
+          <button type="button" data-trigger-test>Test triggers</button>
+          <small role="status" data-trigger-status>L2 has firmer brake resistance. R2 has lighter throttle resistance.</small>
         </div>
       </details>
       <button type="submit" class="race-primary">Release from pits</button>
@@ -105,6 +108,6 @@
   <script src="./tracks/circuits.js?v=2"></script>
   <script src="./progression.js?v=1"></script>
   <script src="https://cdn.jsdelivr.net/npm/babylonjs@8.31.1/babylon.js"></script>
-  <script type="module" src="./drive.js?v=16"></script>
+  <script type="module" src="./drive.js?v=17"></script>
 </body>
 </html>
