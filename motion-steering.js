@@ -1,4 +1,4 @@
-import {dualSenseRumbleReport} from './race-haptics.js?v=2';
+import {dualSenseRumbleReport} from './race-haptics.js?v=3';
 
 // DualSense reports are the same extended USB and Bluetooth reports used by Prestiege.
 const filters=[0x0ce6,0x0df2].map(productId=>({vendorId:0x054c,productId}));
@@ -62,7 +62,8 @@ export function mountMotionSteering() {
   const tilt=createTiltFilter();
   let device=null,pending=false,calibrated=false,angle=0,lastTime=null,lastReport=0,connectedAt=0;
   let throttle=0,brake=0,transport='',range=52,inverted=false;
-  let sequence=0, rumbleFlight=null, rumbleNext=null, rumbleFailed=false, motorOn=false;
+  let sequence=0, rumbleFlight=null, rumbleNext=null, motorOn=false, motorMode='enhanced';
+  const failedModes=new Set();
   let emptyMessage='Pair your DualSense over Bluetooth, then hold it upright like a wheel.';
   try {
     const saved=JSON.parse(localStorage.getItem('formula-motion-steering')??'null');
@@ -92,22 +93,28 @@ export function mountMotionSteering() {
     if(pose) angle=pose.angle;
   }
 
-  function canRumble(){
-    return Boolean(device?.opened && transport && !rumbleFailed);
+  function canRumble(mode=motorMode){
+    return Boolean(device?.opened && transport && !failedModes.has(mode));
   }
 
   function flushRumble(){
-    if(rumbleFlight || !rumbleNext || !canRumble())return;
-    const [strong,weak,onResult]=rumbleNext;
+    if(rumbleFlight || !rumbleNext || !canRumble(rumbleNext[3]))return;
+    const [strong,weak,onResult,mode]=rumbleNext;
     const owner=device;
     rumbleNext=null;
-    const {reportId,bytes}=dualSenseRumbleReport(transport,sequence++,strong,weak);
+    const begin=!motorOn&&Boolean(strong||weak)&&mode==='enhanced'
+      ? dualSenseRumbleReport(transport,sequence++,0,0,mode,true) : null;
+    const {reportId,bytes}=dualSenseRumbleReport(transport,sequence++,strong,weak,mode);
+    motorMode=mode;
     motorOn=Boolean(strong||weak);
     const connection=transport;
-    rumbleFlight=Promise.resolve().then(()=>owner.sendReport(reportId,bytes)).then(()=>{
+    rumbleFlight=Promise.resolve().then(async()=>{
+      if(begin) await owner.sendReport(begin.reportId,begin.bytes);
+      await owner.sendReport(reportId,bytes);
+    }).then(()=>{
       onResult?.(false,connection);
     }).catch(()=>{
-      if(owner===device)rumbleFailed=true;
+      if(owner===device)failedModes.add(mode);
       onResult?.(true,connection);
     }).finally(()=>{
       rumbleFlight=null;
@@ -115,10 +122,10 @@ export function mountMotionSteering() {
     });
   }
 
-  function rumble(strong,weak,onResult){
-    if(!canRumble())return false;
+  function rumble(strong,weak,onResult,mode=motorMode){
+    if(!canRumble(mode))return false;
     if(!strong && !weak && !motorOn && !rumbleNext)return true;
-    rumbleNext=[strong,weak,onResult??((strong||weak)?rumbleNext?.[2]:null)];
+    rumbleNext=[strong,weak,onResult??((strong||weak)?rumbleNext?.[2]:null),mode];
     flushRumble();
     return true;
   }
@@ -126,10 +133,10 @@ export function mountMotionSteering() {
   async function disconnect(message) {
     const old=device;
     const off=old?.opened&&transport&&(motorOn||rumbleNext)
-      ? dualSenseRumbleReport(transport,sequence++,0,0) : null;
+      ? dualSenseRumbleReport(transport,sequence++,0,0,motorMode) : null;
     center();
     device=null; lastReport=0; transport=''; throttle=brake=0;
-    motorOn=false;rumbleNext=null;rumbleFailed=false;
+    motorOn=false;rumbleNext=null;failedModes.clear();
     old?.removeEventListener('inputreport',receive);
     if(off){
       await rumbleFlight;
@@ -155,10 +162,12 @@ export function mountMotionSteering() {
       const [picked]=await hid.requestDevice({filters});
       if(!picked) {emptyMessage='No DualSense selected. Pair it in Bluetooth settings, then retry.';return;}
       if(!picked.opened) await picked.open();
-      device=picked; rumbleFailed=false; connectedAt=performance.now(); center();
+      device=picked; failedModes.clear(); connectedAt=performance.now(); center();
       device.addEventListener('inputreport',receive);
       // Bluetooth initially sends basic button reports. This enables the sensor stream.
       void picked.receiveFeatureReport(0x05).catch(()=>{});
+      // Firmware info also enables the controller's extended Bluetooth reports.
+      void picked.receiveFeatureReport(0x20).catch(()=>{});
     } catch {
       emptyMessage='The controller could not connect. Check Bluetooth, then retry.';
     } finally {

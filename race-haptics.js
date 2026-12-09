@@ -9,16 +9,21 @@ const patterns={
   test:[1,.96,720,5]
 };
 
-export function dualSenseRumbleReport(transport,sequence,strong,weak) {
+export function dualSenseRumbleReport(transport,sequence,strong,weak,mode='enhanced',prepare=false) {
   const bluetooth=transport==='Bluetooth';
   const reportId=bluetooth?0x31:0x02;
+  const enhanced=mode==='enhanced';
   const bytes=new Uint8Array(bluetooth?77:62);
-  const offset=bluetooth?2:0;
+  const offset=bluetooth?(enhanced?1:2):0;
   if(bluetooth){
-    bytes[0]=(sequence&15)<<4;
-    bytes[1]=0x10;
+    if(enhanced) bytes[0]=0x02;
+    else {
+      bytes[0]=(sequence&15)<<4;
+      bytes[1]=0x10;
+    }
   }
-  bytes[offset]=0x03; // Select compatibility vibration and enable both motors.
+  bytes[offset]=prepare||enhanced?0x02:0x03;
+  if(enhanced&&!prepare)bytes[offset+38]=0x04;
   bytes[offset+2]=Math.round(limit(weak)*255);
   bytes[offset+3]=Math.round(limit(strong)*255);
   if(bluetooth){
@@ -35,15 +40,19 @@ export function dualSenseRumbleReport(transport,sequence,strong,weak) {
 
 export function mountRaceHaptics(motion) {
   const panel=document.querySelector('#haptics-controls');
-  const selector=panel.querySelector('select');
+  const selector=panel.querySelector('[data-haptic-intensity]');
+  const modeSelector=panel.querySelector('[data-haptic-mode]');
   const test=panel.querySelector('button');
   const message=panel.querySelector('small');
-  let intensity=.65;
+  let intensity=.65,mode='enhanced';
   try{
     const stored=localStorage.getItem('formula-haptics');
     if(stored!==null && ['0','0.35','0.65','1'].includes(stored)) intensity=Number(stored);
+    const remembered=localStorage.getItem('formula-haptics-mode');
+    if(['enhanced','classic','browser'].includes(remembered))mode=remembered;
   }catch{}
   selector.value=String(intensity);
+  modeSelector.value=mode;
 
   let actuator=null,nativeFailed=null,hidActive=false,lastSend=0,lastActuator=null;
   let pulse=null,surface={strong:0,weak:0}, sentStrong=0,sentWeak=0;
@@ -63,6 +72,14 @@ export function mountRaceHaptics(motion) {
     intensity=Number(selector.value);
     try{localStorage.setItem('formula-haptics',selector.value);}catch{}
     if(!intensity)stop();
+  });
+
+  modeSelector.addEventListener('change',()=>{
+    stop();
+    mode=modeSelector.value;
+    nativeFailed=null;
+    message.textContent='Press Test vibration to try this mode.';
+    try{localStorage.setItem('formula-haptics-mode',mode);}catch{}
   });
 
   function queue(name, scale=1, now=performance.now()){
@@ -101,7 +118,7 @@ export function mountRaceHaptics(motion) {
     if(now-lastSend<55)return;
     lastSend=now;
     const testing=pulse?.name==='test' ? pulse : null;
-    if(motion.canRumble()){
+    if(mode!=='browser'&&motion.canRumble(mode)){
       if(lastActuator){
         Promise.resolve(lastActuator.reset?.()).catch(()=>{});
         lastActuator=null;
@@ -112,13 +129,13 @@ export function mountRaceHaptics(motion) {
           testing.reported=false;
           message.textContent='Direct vibration was rejected. Trying browser vibration if available.';
         }else{
-          message.textContent=transport+' vibration command accepted. A physical response depends on the controller.';
+          message.textContent=transport+' '+mode+' pulse sent. If it felt silent, select a different vibration mode and test again.';
         }
       } : null;
       if(tell)testing.reported=true;
       // Use the same direct connection as motion steering. A browser actuator can
       // accept commands on some setups without driving the DualSense motors.
-      hidActive=motion.rumble(strong,weak,tell);
+      hidActive=motion.rumble(strong,weak,tell,mode);
     }else if(actuator?.playEffect && nativeFailed!==actuator){
       if(hidActive){motion.rumble(0,0);hidActive=false;}
       const output=actuator;
@@ -129,7 +146,7 @@ export function mountRaceHaptics(motion) {
         startDelay:0,duration:report?650:90,strongMagnitude:strong,weakMagnitude:weak
       })).then(result=>{
         if(report && result==='complete'){
-          message.textContent='Browser vibration command completed. Enable motion steering to test the direct Bluetooth connection.';
+          message.textContent='Browser pulse completed. If it felt silent, select Enhanced DualSense and test again.';
         }
       }).catch(()=>{
         nativeFailed=output;
@@ -145,7 +162,8 @@ export function mountRaceHaptics(motion) {
 
   test.addEventListener('click',()=>{
     if(!intensity){message.textContent='Choose an intensity first.';return;}
-    if(!actuator?.playEffect && !motion.canRumble()){
+    if(mode==='browser'&&!actuator?.playEffect){message.textContent='The browser is not exposing vibration for this controller. Try Enhanced DualSense.';return;}
+    if(!actuator?.playEffect && !motion.canRumble(mode)){
       message.textContent='Enable DualSense motion steering and wait for Bluetooth or USB to appear, then try again.';
       return;
     }
